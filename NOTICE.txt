@@ -1,4 +1,4 @@
-MetalPearl
+Pearl
 Copyright (C) 2026 Lunarion31
 
 This program is free software: you can redistribute it and/or modify it under the terms of
@@ -17,5 +17,5 @@ containing parts covered by the terms of their own licenses, the licensors of th
 grant you additional permission to convey the resulting work. The source code you have to
 offer need not include the source code of those parts.
 
-The libraries inside MetalPearl have licenses of their own, see THIRD-PARTY.txt. Minecraft and
+The libraries inside Pearl have licenses of their own, see THIRD-PARTY.txt. Minecraft and
 what its screenshots show belong to Mojang.

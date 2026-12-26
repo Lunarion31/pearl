@@ -1,5 +1,5 @@
 2026-12-18 22:55:26.971 java[71126:6325644] Metal API Validation Enabled
-MetalPearl device Apple M5 Pro
+Pearl device Apple M5 Pro
 [22:55:26] [Render thread/INFO] (Minecraft) Using graphics backend Metal, using drivers: Metal
 [22:55:27] [Render thread/INFO] (Minecraft) Created window using SDL video driver: cocoa
 [22:55:51] [Render thread/INFO] (Minecraft) Stopping!

@@ -44,7 +44,7 @@ texts, missing = {}, []
 for package in sorted((packages[i] for i in linked), key=lambda p: (p["name"], p["version"])):
     folder = pathlib.Path(package["manifest_path"]).parent
     files = sorted(f for f in folder.iterdir() if re.match(r"(LICEN[SC]E|COPYING|COPYRIGHT|UNLICENSE)", f.name, re.I))
-    # Where there is a choice, MetalPearl takes the MIT license.
+    # Where there is a choice, Pearl takes the MIT license.
     chosen = [f for f in files if "MIT" in f.name.upper()] or [f for f in files if "APACHE" not in f.name.upper()] or files
     title = f'{package["name"]} {package["version"]} ({package["license"]}), {package["repository"] or "crates.io"}'
     if chosen:
@@ -53,11 +53,11 @@ for package in sorted((packages[i] for i in linked), key=lambda p: (p["name"], p
         assert "MIT" in package["license"], title
         missing.append(title + ", by " + (", ".join(re.sub(r" <.*?>", "", a) for a in package["authors"]) or "its authors"))
 
-out = ["MetalPearl's Metal library is written in Rust and contains the following libraries.", ""]
+out = ["Pearl's Metal library is written in Rust and contains the following libraries.", ""]
 for text, titles in texts.items():
     out += ["=" * 78, *titles, "-" * 78, text, ""]
 if missing:
-    out += ["=" * 78, "These come without a license file of their own. MetalPearl uses them under the MIT license.", *missing, "-" * 78, MIT, ""]
+    out += ["=" * 78, "These come without a license file of their own. Pearl uses them under the MIT license.", *missing, "-" * 78, MIT, ""]
 out += ["=" * 78, "The Rust standard library (MIT OR Apache-2.0), https://github.com/rust-lang/rust",
         "Copyright (c) The Rust Project Contributors", ""]
 (root.parent / "THIRD-PARTY.txt").write_text("\n".join(out))

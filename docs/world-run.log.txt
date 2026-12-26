@@ -1,5 +1,5 @@
 2026-12-18 23:07:23.189 java[74062:6359079] Metal API Validation Enabled
-MetalPearl device Apple M5 Pro
+Pearl device Apple M5 Pro
 [23:07:23] [Render thread/INFO] (Minecraft) Using graphics backend Metal, using drivers: Metal
 [23:07:27] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.4.1
 [23:07:29] [Server thread/INFO] (Minecraft) Changing view distance to 16, from 10

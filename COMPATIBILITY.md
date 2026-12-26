@@ -8,9 +8,9 @@
 | Vanilla and resource packs | Loading, title screen and single-player Overworld verified. Custom packs and pixel parity untested |
 | Fabric Rendering API | Runs since 0.14.1, with shader packs. 0.14.0 crashed with Fabric API installed |
 | Other mods | 73 mods run together, Fabric API among them. See "Mods tried" below |
-| Metallum | Another Metal backend. Must not be installed beside MetalPearl |
+| Metallum | Another Metal backend. Must not be installed beside Pearl |
 | Another version of Minecraft, Fabric Loader or Java | Since 0.20.0 the game starts with its own renderer and says why. Before that Fabric refused to start |
-| Sodium | 0.9.4 runs since 0.14.3, and together with shader packs since 0.15.0. If another version looks different inside, packs that draw the world are refused with a message. No other version was tried. 0.14.2 and older stop on joining a world |
+| Sodium | 0.9.4 runs since 0.14.3, and together with shader packs since 0.15.0. Since 0.21.0 Pearl offers to download it, and Sodium's settings lead to the shader packs. If another version looks different inside, packs that draw the world are refused with a message. No other version was tried. 0.14.2 and older stop on joining a world |
 | ImmediatelyFast, Iris | Untested. Audit device selection, batching hooks and direct API calls before enabling |
 | Complementary Reimagined, Photon, BSL, Sildur's Vibrant Shaders | One version of each runs with default settings. See "Shader packs tried" below |
 | 54 other popular packs | All load with 0.17.0. See "54 popular packs" below |
@@ -23,8 +23,8 @@
 | Shader pack programs for armor glint and glowing mobs | Not run. The game draws these into colortex0. Packs with IRIS_INLINE_GLINT draw the shimmer themselves since 0.17.0, in unit tests only |
 | Block, block entity, mob and item ids, held items, at_midBlock | Verified with the bundled ids pack only. Tags such as %logs since 0.16.0, in unit tests. No old block numbers. Layer lines since 0.19.0, for terrain. at_midBlock is zero outside terrain |
 | Normal and specular maps, at_velocity | Read as flat and zero |
-| Shader pack shadow maps, shadow colors and sampler2DShadow | Verified with the bundled shadow pack and Complementary. Holds only what shades the picture, unless the pack asks for everything. Solid and see-through depth can be read plainly and compared since 0.17.0 (shadowtex0HW, shadowtex1HW). No mipmaps, no shadowcolor2 and up |
-| Shader pack options and profiles | Verified with the bundled settings pack only. Chosen in a text file, there is no settings screen |
+| Shader pack shadow maps, shadow colors and sampler2DShadow | Verified with the bundled shadow pack and Complementary. Holds only what shades the picture, unless the pack asks for everything. Solid and see-through depth can be read plainly and compared since 0.17.0 (shadowtex0HW, shadowtex1HW). Mipmaps since 0.21.0 |
+| Shader pack options and profiles | Verified with the bundled settings pack. Since 0.21.0 chosen in the game, under Options, Shader Packs. The menus of the 54 packs below all open |
 | shaders.properties | Profiles, switched-off programs, alpha tests, blending, buffer sizes, viewport scale, buffer flips, oldLighting, separateAo, sky, clouds, vignette, underwater overlay and shadow switches, shadow.culling, and custom textures and uniforms. Alpha tests only for gbuffers and shadow programs, blending for full-screen passes too since 0.17.0. The log names everything else |
 | Shader pack dimension folders, dimension.properties | world-1 and an empty world1 verified in the game, dimension.properties in unit tests only |
 | Shader pack prepare and deferred passes, buffer mipmaps, the hand in depthtex0 and depthtex1, particles.ordering | Verified with the bundled deferred pack and with well-known packs |
@@ -46,18 +46,20 @@ Default settings unless noted, on an M5 Pro at 1708x960 and 16 chunks. Checked b
 
 | Pack | Overworld | Nether | End | Known gaps |
 | --- | --- | --- | --- | --- |
-| Photon v1.3b | 22 passes, one of them compute, and 119 programs | 20 passes | 20 passes | End portals and gateways garbled. Speckles on distant leaves and water from inside a cloud. Its clouds start at about Y 183, and in a closed room above that they show as a veil. That is how the pack counts |
+| Photon v1.3b | 22 passes, one of them compute, and 119 programs | 20 passes | 20 passes | Speckles on distant leaves and water from inside a cloud. Its clouds start at about Y 183, and in a closed room above that they show as a veil. That is how the pack counts |
 | BSL v10.1.3, profile HIGH | 9 passes, 82 programs | 8 passes | 9 passes | None seen |
-| Sildur's Vibrant Shaders v2.01 Extreme | 6 passes, 90 programs | 6 passes, the pack has no shadows there | 6 passes, the pack has no shadows there | End portals and gateways black |
+| Sildur's Vibrant Shaders v2.01 Extreme | 6 passes, 90 programs | 6 passes, the pack has no shadows there | 6 passes, the pack has no shadows there | None seen |
 | Complementary Reimagined r5.9.3 | Since 0.11.0 | Yes | Yes | Its programs for enchanted armor and glowing mobs are not run, the game draws both. Name tags look pale in front of the sky, perhaps on purpose |
 
 Flying over new terrain at noon gave 100 fps with Photon, 93 with BSL, 112 with Sildur's and 96 with Complementary. These are middle values of three flights each on a Mac in use, and single flights differed by up to 34 fps. See benchmarks/0.14.0/flights.csv.
 
-Block outlines, leads, beams, lightning, block cracks, signs and name tags come from the pack's own programs in all four. The shimmer of enchanted armor and glowing outlines are still the game's. So is text in gray-scale fonts. End portals and gateways are the game's as well, which looks right only in BSL and Complementary.
+Block outlines, leads, beams, lightning, block cracks, signs and name tags come from the pack's own programs in all four. The shimmer of enchanted armor and glowing outlines are still the game's. So is text in gray-scale fonts. Since 0.21.0 End portals and gateways go through the packs too and show stars in all four.
 
 **Colored lights** are off by default in three of these packs. With 0.16.0 they were tried in Photon (COLORED_LIGHTS), BSL (MULTICOLORED_BLOCKLIGHT) and Complementary (COLORED_LIGHTING=128): lamps of seven kinds side by side, light through red glass, lava placed and taken away, walking, a soul torch in hand, night and the Nether. There were no errors, with and without Sodium. How fast they are was not measured.
 
 All four also ran with Sodium 0.9.4 in 0.15.0 and look the same as without it. BSL went through the whole feature tour, the others through two stops.
+
+Chests, beds, banners, skulls, End portals and gateways were looked at with 0.21.0 in BSL, Photon and Bliss, in the Overworld, the Nether and the End, with Sodium and all the mods below running.
 
 ### 54 popular packs
 
@@ -120,7 +122,7 @@ The most downloaded packs on Modrinth on 2026-12-25 that are not in the table ab
 | Amethyst Shaders | 2.4 | Good |  |
 | Simply Upscaled | 0.4.5 | Good |  |
 
-In 43 of them the pack's own shimmer for enchanted armor (gbuffers_armor_glint) is left out, and what is meant for the mods Distant Horizons, Voxy and Colorwheel. The log names everything else that a pack asks for and does not get. The most common are alpha tests for full-screen passes, fog, sun.enabled and moon.enabled, mipmaps of the shadow map, and voxelizeLightBlocks (4 packs).
+In 43 of them the pack's own shimmer for enchanted armor (gbuffers_armor_glint) is left out, and what is meant for the mods Distant Horizons, Voxy and Colorwheel. The log names everything else that a pack asks for and does not get. The most common is voxelizeLightBlocks (4 packs), which is about invisible light blocks on adventure maps. Only one pack brings tessellation programs.
 
 ## Mods tried
 
@@ -147,7 +149,8 @@ All 16 ran together with 0.14.1 on 2026-12-24, in Prism Launcher and in scripted
 | Untitled Duck 2.0.0, Deer Mod 0.8.0, Lovely Snails 1.4.1 | Their animals |
 | Jade 26.4.3, JEI 32.5.0.18, Mod Menu 22.0.0-rc.3, Fancy Toasts 1.5.1 | Labels, item list, mod list and messages. Before 0.14.2 icons were missing |
 | Falling Leaves 2.0.9, Particular 1.6.3, Particle Interactions 0.11.0, ShatterLib 0.7.0-beta.7 | Leaves, sparks, splinters and an explosion |
-| Fancy Door Anim 1.4.3, Smooth Steps 1.3.0, Easy Anvils, Zoomify 2.17.2, AppleSkin 3.0.10, Accessible Step 2.4.2, Dynamic FPS 3.11.11, Mouse Tweaks 2.32 | Run. Their effect was not checked by itself |
+| Fancy Door Anim 1.4.3, Smooth Steps 1.3.0, Easy Anvils, Zoomify 2.17.2, AppleSkin 3.0.10, Accessible Step 2.4.2, Mouse Tweaks 2.32 | Run. Their effect was not checked by itself |
+| Dynamic FPS 3.11.11 | Runs. It draws nothing while the window is hidden, so a pack that was just chosen comes on when the window shows again |
 | C2ME 0.4.2-alpha.0.175, Lithium 0.27.1, ScalableLux 0.3.0-alpha.0.11, FerriteCore 9.0.0, Chunky 1.5.123 | Run, nothing to see. Once, in 17 tours with all mods, the world stood still while C2ME built terrain. That never happened again, and its cause is not known |
 | CliffTree 4.1.0, Lithostitched 2.0.9, TerraBlender, AmbientEnvironment, Presence Footsteps 1.15.0, Sleep Warp 2.14.1, Tree Harvester 11.2, Veinminer 2.14.1, RightClickHarvest 4.7.2, Respawning Animals, Cut Through, Default Options, Resource Pack Overrides, and the libraries the others need | Run, nothing of their own to see was checked |
 

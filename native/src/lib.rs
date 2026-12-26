@@ -98,7 +98,7 @@ thread_local! {static STATE:RefCell<Option<Renderer>>=const{RefCell::new(None)};
 // Private Java caller supplies a live SDL CAMetalLayer on the Cocoa thread.
 // Null releases the session before SDL destroys its view.
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_metalpearl_Probe_frame(
+extern "system" fn Java_dev_pearl_Probe_frame(
     mut env: JNIEnv,
     _class: JClass,
     layer_ptr: i64,
@@ -133,7 +133,7 @@ extern "system" fn Java_dev_metalpearl_Probe_frame(
 const ABI: i32 = 12;
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_metalpearl_Metal_describe<'a>(
+extern "system" fn Java_dev_pearl_Metal_describe<'a>(
     env: JNIEnv<'a>,
     _class: JClass<'a>,
 ) -> jni::sys::jstring {

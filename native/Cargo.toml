@@ -14,5 +14,5 @@ objc2-metal = "0.3"
 objc2-quartz-core = "0.3"
 
 [lib]
-name = "metalpearl"
+name = "pearl"
 crate-type = ["cdylib"]

@@ -1,9 +1,0 @@
-{
-  "required": true,
-  "package": "dev.metalpearl.mixin",
-  "plugin": "dev.metalpearl.Hooks",
-  "compatibilityLevel": "JAVA_25",
-  "client": ["MainMixin", "BackendMixin", "ShaderMixin", "PipelineCacheAccess", "PipelineMixin", "PassMixin", "HandAccess", "TranslucentMixin", "LateMixin", "PhaseMixin", "SkyMixin", "VignetteMixin", "OverlayMixin", "MovingBlockMixin", "BlendMixin", "SectionMixin", "BlockMixin", "FaceMixin", "FabricFaceMixin", "SodiumFormatMixin", "SodiumVertexMixin", "SodiumCornerMixin", "SodiumBlockMixin", "SodiumLayerMixin", "SodiumFluidMixin", "SodiumWorldMixin", "SodiumFogMixin", "TargetsMixin", "VertexMixin", "SubmitMixin", "GroupMixin", "EntityMixin", "BlockEntityState", "BlockEntityMixin", "ItemMixin", "ItemModelMixin", "ArmorMixin", "DeviceTrackerAccess", "SoundMixin"],
-  "injectors": {"defaultRequire": 1},
-  "mixinextras": {"minVersion": "0.5.0"}
-}

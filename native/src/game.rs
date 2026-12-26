@@ -498,7 +498,7 @@ impl Game {
     fn new() -> Result<Self> {
         let mut game = Self::helper()?;
         game.uploads = UploadRing::new(&game.device)?;
-        eprintln!("MetalPearl device {}", game.device.name());
+        eprintln!("Pearl device {}", game.device.name());
         Ok(game)
     }
     /// For threads that only compile. Metal remembers what they made, and the
@@ -1657,7 +1657,7 @@ impl Game {
 }
 thread_local! {static GAME:RefCell<Option<Game>>=const{RefCell::new(None)};}
 #[unsafe(no_mangle)]
-extern "system" fn Java_dev_metalpearl_Metal_command(
+extern "system" fn Java_dev_pearl_Metal_command(
     mut env: JNIEnv,
     _class: JClass,
     op: i32,
@@ -1675,7 +1675,7 @@ extern "system" fn Java_dev_metalpearl_Metal_command(
                     if let Some(mut game) = g.take() {
                         game.drain()?;
                         let t = game.timeline;
-                        eprintln!("MetalPearl frames={} submitted={} completed={} peak_slots={} blocking_waits={}",t.frame,t.submitted,t.completed,t.peak,t.stalls);
+                        eprintln!("Pearl frames={} submitted={} completed={} peak_slots={} blocking_waits={}",t.frame,t.submitted,t.completed,t.peak,t.stalls);
                     }
                     return Ok(0);
                 }

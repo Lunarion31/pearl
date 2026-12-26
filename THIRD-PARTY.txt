@@ -1,4 +1,4 @@
-MetalPearl's Metal library is written in Rust and contains the following libraries.
+Pearl's Metal library is written in Rust and contains the following libraries.
 
 ==============================================================================
 bitflags 2.13.2 (MIT OR Apache-2.0), https://github.com/bitflags/bitflags
@@ -670,7 +670,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-These come without a license file of their own. MetalPearl uses them under the MIT license.
+These come without a license file of their own. Pearl uses them under the MIT license.
 block2 0.6.2 (MIT), https://github.com/madsmtm/objc2, by Mads Marquart
 dispatch2 0.3.1 (Zlib OR Apache-2.0 OR MIT), https://github.com/madsmtm/objc2, by Mads Marquart, Mary
 objc2 0.6.5 (MIT), https://github.com/madsmtm/objc2, by Mads Marquart

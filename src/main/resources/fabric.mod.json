@@ -1,9 +1,12 @@
 {
   "schemaVersion": 1,
-  "id": "metalpearl",
-  "version": "0.20.0",
+  "id": "pearl",
+  "version": "0.21.0",
+  "name": "Pearl",
+  "icon": "assets/pearl/icon.png",
   "license": "GPL-3.0-or-later",
   "environment": "client",
-  "mixins": ["metalpearl.mixins.json"],
+  "mixins": ["pearl.mixins.json"],
+  "entrypoints": {"sodium:config_api_user": ["dev.pearl.pack.SodiumPage::add"]},
   "depends": {"minecraft":"26.4.1","fabricloader":">=0.20.1","java":">=25"}
 }

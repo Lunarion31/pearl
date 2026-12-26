@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "dev.pearl.mixin",
+  "plugin": "dev.pearl.Hooks",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MainMixin", "BackendMixin", "ShaderMixin", "PipelineCacheAccess", "PipelineMixin", "PassMixin", "HandAccess", "TranslucentMixin", "LateMixin", "PhaseMixin", "SkyMixin", "VignetteMixin", "OptionsMixin", "OverlayMixin", "MovingBlockMixin", "BlendMixin", "SectionMixin", "BlockMixin", "FaceMixin", "FabricFaceMixin", "SodiumFormatMixin", "SodiumVertexMixin", "SodiumCornerMixin", "SodiumBlockMixin", "SodiumLayerMixin", "SodiumFluidMixin", "SodiumWorldMixin", "SodiumFogMixin", "TargetsMixin", "VertexMixin", "SubmitMixin", "RenderTypeAccess", "RenderTypeMixin", "PortalMixin", "GroupMixin", "EntityMixin", "BlockEntityState", "BlockEntityMixin", "ItemMixin", "ItemModelMixin", "ArmorMixin", "DeviceTrackerAccess", "SoundMixin"],
+  "injectors": {"defaultRequire": 1},
+  "mixinextras": {"minVersion": "0.5.0"}
+}
