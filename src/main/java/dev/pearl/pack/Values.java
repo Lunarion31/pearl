@@ -111,8 +111,29 @@ final class Values {
   /** A pack that calculates nothing. */
   static final Values NONE = new Values(Map.of());
 
-  /** Biomes by the number they get when somebody first asks for them. */
+  /**
+   * Biomes by number. Some packs write the numbers down instead of the names, and those are from
+   * Minecraft 1.20, before new biomes in the middle moved the rest. Later ones and those of mods
+   * come after these, by when somebody first asks for them.
+   */
   private static final Map<String, Integer> BIOMES = new HashMap<>();
+
+  static {
+    var known =
+        """
+        THE_VOID PLAINS SUNFLOWER_PLAINS SNOWY_PLAINS ICE_SPIKES DESERT SWAMP MANGROVE_SWAMP FOREST
+        FLOWER_FOREST BIRCH_FOREST DARK_FOREST OLD_GROWTH_BIRCH_FOREST OLD_GROWTH_PINE_TAIGA
+        OLD_GROWTH_SPRUCE_TAIGA TAIGA SNOWY_TAIGA SAVANNA SAVANNA_PLATEAU WINDSWEPT_HILLS
+        WINDSWEPT_GRAVELLY_HILLS WINDSWEPT_FOREST WINDSWEPT_SAVANNA JUNGLE SPARSE_JUNGLE
+        BAMBOO_JUNGLE BADLANDS ERODED_BADLANDS WOODED_BADLANDS MEADOW CHERRY_GROVE GROVE
+        SNOWY_SLOPES FROZEN_PEAKS JAGGED_PEAKS STONY_PEAKS RIVER FROZEN_RIVER BEACH SNOWY_BEACH
+        STONY_SHORE WARM_OCEAN LUKEWARM_OCEAN DEEP_LUKEWARM_OCEAN OCEAN DEEP_OCEAN COLD_OCEAN
+        DEEP_COLD_OCEAN FROZEN_OCEAN DEEP_FROZEN_OCEAN MUSHROOM_FIELDS DRIPSTONE_CAVES LUSH_CAVES
+        DEEP_DARK NETHER_WASTES WARPED_FOREST CRIMSON_FOREST SOUL_SAND_VALLEY BASALT_DELTAS THE_END
+        END_HIGHLANDS END_MIDLANDS SMALL_END_ISLANDS END_BARRENS
+        """;
+    for (var name : known.split("\\s+")) BIOMES.put(name, BIOMES.size());
+  }
 
   // Options and other names with a meaning of their own.
   private final Map<String, String> macros;

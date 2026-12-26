@@ -1,6 +1,12 @@
 # Pearl 0.21.0
 
-Experimental Minecraft Java Edition 26.4.1 Fabric renderer for Apple Silicon. The default launch runs the real client with Metal as its only RenderPearl backend. **Test in a separate instance.** Vanilla single-player has been tested in the Overworld, Nether and End. Shader packs have an early start: a pack can draw the world, cast shadows, recognize blocks, mobs and items, run full-screen passes before, during and after the world, follow its settings, draw its own sky, and bring its own textures, images, calculated values and compute programs. 58 packs were tried with their default settings, among them the 54 most downloaded on Modrinth besides Complementary Reimagined, Photon, BSL and Sildur's Vibrant Shaders. All of them load, and nearly all look right. The gaps are listed [pack by pack](COMPATIBILITY.md#shader-packs-tried). Colored lights work in Photon, BSL and Complementary Reimagined. The first four also run together with Sodium 0.9.4. Remove the mod to restore stock backend selection.
+A Metal renderer for Minecraft on Apple silicon. It is a Fabric mod for Minecraft Java Edition 26.4.1, with Metal as the game's only graphics backend. It is experimental, so **test it in a separate instance.** Remove the mod to get the game's own renderer back.
+
+- **Shader packs.** 58 packs were tried with their default settings, among them the 54 most downloaded on Modrinth besides Complementary Reimagined, Photon, BSL and Sildur's Vibrant Shaders. All of them load, and nearly all look right. The gaps are listed [pack by pack](COMPATIBILITY.md#shader-packs-tried). Colored lights work in Photon, BSL and Complementary Reimagined.
+- **Sodium.** Pearl is made to [run together with it](#sodium). Complementary Reimagined, Photon, BSL and Sildur's were tried with Sodium 0.9.4 and look the same as without it.
+- **Other mods.** 73 other mods have been run with Pearl all at once, and later with Sodium alongside them. What each one was seen doing is listed under [mods tried](COMPATIBILITY.md#mods-tried). A mod that is not on the list may or may not work.
+
+Vanilla single-player has been tested in the Overworld, Nether and End. Online play has not been tested.
 
 ![Minecraft title screen rendered by Pearl](docs/menu.png)
 

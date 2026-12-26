@@ -87,6 +87,7 @@ public final class PackTest {
             PackTest::computePassesLoad,
             PackTest::lightsPackLoads,
             PackTest::biomesHaveCategories,
+            PackTest::biomesKeepTheirNumbers,
             PackTest::modernGlslTranslates,
             PackTest::switchesCountWhereverTheyAreRead,
             PackTest::valuesAreCalculated,
@@ -2017,6 +2018,18 @@ public final class PackTest {
     // Straight ahead of a player who looks at it.
     check(Frame.flash(0, 180).distance(0, 0, -100) < 1e-3f
         && Frame.flash(-90, 0).distance(0, 100, 0) < 1e-3f, "flash " + Frame.flash(0, 180));
+  }
+
+  /** Packs that write numbers mean the ones of Minecraft 1.20, whatever anyone asked for before. */
+  private static void biomesKeepTheirNumbers() {
+    var numbers = Map.of("pale_garden", -1, "the_void", 0, "desert", 5, "swamp", 6, "dark_forest", 11,
+        "jungle", 23, "jagged_peaks", 34, "frozen_river", 37, "lush_caves", 52, "end_barrens", 63);
+    int late = Values.biome("some_mod_biome");
+    check(late > 63 && Values.biome("SOME_MOD_BIOME") == late, "later ones " + late);
+    numbers.forEach((name, number) -> {
+      int got = Values.biome(name);
+      check(name.equals("pale_garden") ? got > 63 && got != late : got == number, name + " is " + got);
+    });
   }
 
   /** What newer packs write that the translation could trip over. */
