@@ -8,11 +8,20 @@ Experimental, for Fabric and Minecraft Java Edition 26.4.1. [Using Pearl](USING.
 
 ## Shader packs
 
-| | |
-| --- | --- |
-| ![A cherry grove in BSL](docs/demo/bsl.jpg) BSL | ![A frozen mountain in Photon](docs/demo/photon.jpg) Photon |
-| ![A village in Bliss](docs/demo/bliss.jpg) Bliss | ![A meadow in Solas](docs/demo/meadow.jpg) Solas |
-| ![The Nether in BSL](docs/demo/nether.jpg) The Nether, BSL | ![An End city in Solas](docs/demo/solas.jpg) The End, Solas |
+<table>
+<tr>
+<td width="50%"><img src="docs/demo/bsl.jpg" alt="A cherry grove in BSL"><br>BSL</td>
+<td width="50%"><img src="docs/demo/photon.jpg" alt="A frozen mountain in Photon"><br>Photon</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/demo/bliss.jpg" alt="A village in Bliss"><br>Bliss</td>
+<td width="50%"><img src="docs/demo/meadow.jpg" alt="A meadow in Solas"><br>Solas</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/demo/nether.jpg" alt="The Nether in BSL"><br>The Nether, BSL</td>
+<td width="50%"><img src="docs/demo/solas.jpg" alt="An End city in Solas"><br>The End, Solas</td>
+</tr>
+</table>
 
 58 packs were tried with their default settings. All of them load, and nearly all look right. The gaps are listed [pack by pack](COMPATIBILITY.md#shader-packs-tried).
 
@@ -30,9 +39,12 @@ Pearl offers to download [Sodium](USING.md#sodium), and its video settings lead 
 
 Switch packs while you play, and change a pack's own settings in the game.
 
-| | |
-| --- | --- |
-| ![The list of shader packs](docs/demo/pack-list.jpg) | ![The settings of one pack](docs/demo/pack-settings.jpg) |
+<table>
+<tr>
+<td width="50%"><img src="docs/demo/pack-list.jpg" alt="The list of shader packs"></td>
+<td width="50%"><img src="docs/demo/pack-settings.jpg" alt="The settings of one pack"></td>
+</tr>
+</table>
 
 ## Get it
 
