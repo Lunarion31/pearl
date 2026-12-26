@@ -1,0 +1,233 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
+}
+version = '0.20.0'
+group = 'dev.metalpearl'
+dependencies {
+    minecraft 'com.mojang:minecraft:26.4.1'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+}
+// Development runs replace the mixin list, and all but the vanilla ones need these.
+def packMixins = new groovy.json.JsonSlurper().parse(file('src/main/resources/metalpearl.mixins.json')).client
+    .findAll { !(it in ['MainMixin', 'BackendMixin']) }.collect { "\"${it}\"" }.join(', ')
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+def nativeBuild = tasks.register('nativeBuild', Exec) {
+    workingDir 'native'
+    commandLine 'cargo', 'build', '--locked', '--release', '--target', 'aarch64-apple-darwin'
+    // Error messages name source files, and a library its own place. Where those were on the
+    // building Mac is nobody's business.
+    def flags = [
+        "--remap-path-prefix=${System.getProperty('user.home')}=/home",
+        "--remap-path-prefix=${projectDir}=/metalpearl",
+        '-Clink-arg=-Wl,-install_name,@rpath/libmetalpearl.dylib'
+    ]*.toString()
+    environment 'CARGO_ENCODED_RUSTFLAGS', flags.join('\u001f')
+    inputs.property 'flags', flags
+    inputs.files(fileTree('native/src'), 'native/Cargo.toml', 'native/Cargo.lock', fileTree('shaders'))
+    outputs.file 'native/target/aarch64-apple-darwin/release/libmetalpearl.dylib'
+}
+processResources {
+    dependsOn nativeBuild
+    from('native/target/aarch64-apple-darwin/release/libmetalpearl.dylib') { into 'macos-arm64' }
+    // Startup compares both the packaged and the extracted library with this digest.
+    doLast {
+        def library = new File(destinationDir, 'macos-arm64/libmetalpearl.dylib')
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(library.bytes)
+        new File(library.parentFile, 'libmetalpearl.sha256').text = digest.encodeHex().toString()
+    }
+}
+
+// The keeper is what players put in the mods folder. It holds the mod as a JAR inside a JAR, which
+// Fabric leaves out when the versions do not fit, while the keeper still starts and can help.
+sourceSets {
+    keeper
+    publish {
+        compileClasspath += sourceSets.keeper.output
+        runtimeClasspath += sourceSets.keeper.output
+    }
+    test {
+        compileClasspath += sourceSets.keeper.output + sourceSets.publish.output
+        runtimeClasspath += sourceSets.keeper.output + sourceSets.publish.output
+    }
+}
+dependencies { keeperCompileOnly 'net.fabricmc:fabric-loader:0.20.1' }
+// It must start with older Java versions than the mod, to be able to say that they are too old.
+tasks.named('compileKeeperJava') { options.release = 21 }
+tasks.named('jar') {
+    archiveFileName = 'metalpearl-core.jar'
+    destinationDirectory = layout.buildDirectory.dir('core')
+}
+// Releases are published on GitHub. This is where the keeper looks for them.
+def repository = project.property('githubRepository').toString()
+if (!(repository ==~ /[A-Za-z0-9-]+\/[A-Za-z0-9._-]+/)) throw new GradleException('githubRepository must look like owner/name')
+def keeperInfo = tasks.register('keeperInfo') {
+    def description = file('src/main/resources/fabric.mod.json')
+    inputs.property 'repository', repository
+    def folder = layout.buildDirectory.dir('keeperInfo')
+    inputs.file description
+    outputs.dir folder
+    doLast {
+        def mod = new groovy.json.JsonSlurper().parse(description)
+        def least = { mod.depends[it].replace('>=', '') }
+        if (mod.version != project.version) throw new GradleException('fabric.mod.json has another version')
+        def out = folder.get().asFile
+        new File(out, 'metalpearl-keeper').mkdirs()
+        new File(out, 'metalpearl-keeper/release.properties').text =
+            "version=${mod.version}\nminecraft=${mod.depends.minecraft}\nloader=${least('fabricloader')}\njava=${least('java')}\n"
+        new File(out, 'metalpearl-keeper/source.txt').text = "https://github.com/${repository}/releases/latest/download/releases.txt\n"
+        new File(out, 'fabric.mod.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+            schemaVersion: 1, id: 'metalpearl-keeper', version: mod.version, name: 'MetalPearl', environment: 'client',
+            description: 'Draws Minecraft with Metal on Apple Silicon Macs, shader packs included.',
+            license: mod.license,
+            contact: ['homepage', 'sources'].collectEntries { [it, "https://github.com/${repository}".toString()] },
+            entrypoints: [preLaunch: ['dev.metalpearl.keeper.Start']],
+            depends: [fabricloader: '>=0.16'],
+            jars: [[file: 'META-INF/jars/metalpearl-core.jar']]]))
+    }
+}
+def releaseJar = tasks.register('releaseJar', Jar) {
+    archiveFileName = "metalpearl-${project.version}.jar"
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    from sourceSets.keeper.output
+    from keeperInfo
+    into('META-INF/jars') { from tasks.named('jar') }
+    into('META-INF') { from 'LICENSE', 'NOTICE.txt', 'THIRD-PARTY.txt' }
+    manifest { attributes 'Main-Class': 'dev.metalpearl.keeper.Helper' }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+tasks.named('assemble') { dependsOn releaseJar }
+// Publishing, see RELEASING.md. None of these puts anything online.
+def publicKey = 'src/keeper/resources/metalpearl-keeper/release-key.txt'
+def publishing = { String name, String about, Closure arguments ->
+    tasks.register(name, JavaExec) {
+        group = 'publishing'
+        description = about
+        classpath = sourceSets.publish.runtimeClasspath
+        mainClass = 'dev.metalpearl.keeper.Publish'
+        doFirst { args = arguments() }
+    }
+}
+def keyPath = {
+    if (!project.hasProperty('key')) throw new GradleException('Say where the private key is: -Pkey=/path/to/metalpearl.key')
+    def key = new File(project.property('key').toString().replaceFirst('^~', System.getProperty('user.home')))
+    if (key.canonicalPath.startsWith(projectDir.canonicalPath + '/')) throw new GradleException('Keep the private key outside this project.')
+    key.path
+}
+publishing('newReleaseKey', 'Makes the key that signs releases. Once and never again.') { ['key', keyPath(), file(publicKey).path] }
+def git = { String... words ->
+    def run = (['git'] + words.toList()).execute(null, projectDir)
+    def said = run.inputStream.text.trim()
+    run.waitFor() == 0 ? said : null
+}
+// The license promises everyone the source of what they get. So a release is only made from code
+// that is committed and on GitHub, and its tag points there.
+def published = {
+    def head = git('rev-parse', '--verify', 'HEAD')
+    if (head == null) throw new GradleException('Commit the source first. A release needs the code it was made from.')
+    if (git('status', '--porcelain') != '') throw new GradleException('There are changes that are not committed. A release needs the code it was made from.')
+    if (!git('branch', '--remotes', '--contains', head)) throw new GradleException('This code is not on GitHub yet. Push it first.')
+    head
+}
+publishing('prepareRelease', 'Fills build/release with what a GitHub release needs. -Pfirst for the very first.') {
+    published()
+    delete layout.buildDirectory.dir('release')
+    ['release', keyPath(), releaseJar.get().archiveFile.get().asFile.path, layout.buildDirectory.dir('release').get().asFile.path, project.hasProperty('first') ? 'first' : 'next']
+}
+publishing('verifyRelease', 'Checks what is online the way a player\'s keeper does.') { ['verify', releaseJar.get().archiveFile.get().asFile.path] }
+tasks.named('prepareRelease') {
+    dependsOn 'build'
+    doLast {
+        println "To put it online as a draft:\n\ngh release create v${project.version} build/release/* --repo ${repository} --target ${published()} --title \"MetalPearl ${project.version}\" --draft"
+    }
+}
+tasks.named('verifyRelease') { dependsOn releaseJar }
+
+// Injects damaged files and failed launches without opening the game.
+tasks.register('startupTest', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.metalpearl.StartupTest'
+}
+// Loads good and broken shader packs without a GPU.
+tasks.register('packTest', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.metalpearl.pack.PackTest'
+}
+// Updates, their way back and starts that do not fit, against a server on this Mac.
+tasks.register('keeperTest', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.metalpearl.keeper.KeeperTest'
+}
+check.dependsOn 'startupTest', 'packTest', 'keeperTest'
+// The tests are plain main classes, so the JUnit task has nothing to find.
+tasks.named('test') { enabled = false }
+
+if (project.hasProperty('worldSmoke')) {
+    // Never publish the development world fixture.
+    tasks.named('jar') { doFirst { throw new GradleException('Build without -PworldSmoke') } }
+    sourceSets.main.java.srcDir 'src/smoke/java'
+    processResources {
+        filesMatching('metalpearl.mixins.json') {
+            filter { line -> line.replace('"BackendMixin"', '"BackendMixin", "WorldSmoke"') }
+        }
+        inputs.property 'worldSmoke', true
+    }
+}
+
+// Benchmark-only source set. Stock baselines load neither Metal mixin.
+if (project.hasProperty('bench')) {
+    def variant = project.property('bench')
+    if (!(variant in ['metal','vanilla','sodium']) || project.hasProperty('worldSmoke')) throw new GradleException('Choose a single benchmark variant')
+    loom.runs.client {
+        runDir "run/bench-${variant}"
+        vmArg "-Dmetalpearl.variant=${variant}"
+        vmArg '-Xmx6G'
+    }
+    sourceSets.main.java.srcDir 'src/bench/java'
+    tasks.named('jar') { doFirst { throw new GradleException('Build without -Pbench') } }
+    processResources {
+        inputs.property 'bench', variant
+        filesMatching('metalpearl.mixins.json') {
+            filter { line -> line.contains('"client"') ? (variant == 'metal' ? "  \"client\": [\"BackendMixin\", ${packMixins}, \"Route\"]," : '  "client": ["Route"],') : line }
+        }
+    }
+}
+
+if (project.hasProperty('soak')) {
+    if (!project.hasProperty('worldSmoke')) throw new GradleException('Use -PworldSmoke -Psoak')
+    loom.runs.client {
+        runDir 'run/soak'
+        vmArg '-Dmetalpearl.soak=true'
+        vmArg '-Xmx6G'
+    }
+}
+
+// Development-only feature tour. Run it on both backends and compare the screenshots.
+// The packs variant walks through shader pack loading, world through drawing the world with one, shadow through shadow maps, ids through block, mob and item ids, settings through options, rules and dimensions, deferred through passes before water.
+if (project.hasProperty('tour')) {
+    def variant = project.property('tour')
+    if (!(variant in ['metal','vanilla','packs','world','world2','shadow','shadow2','ids','settings','settings2','deferred','deferred2','values','lights']) || project.hasProperty('bench') || project.hasProperty('worldSmoke')) throw new GradleException('Use -Ptour=metal, vanilla, packs, world, world2, shadow, shadow2, ids, settings, settings2, deferred, deferred2, values or lights alone')
+    loom.runs.client {
+        runDir "run/tour-${variant}"
+        vmArg "-Dmetalpearl.tour=${variant}"
+        vmArg "-Dmetalpearl.fixtures=${file('src/test/resources/shaderpacks')}"
+        vmArg '-Xmx6G'
+    }
+    // A new folder would stop at the welcome screen and play music.
+    tasks.named('runClient') {
+        def options = file("run/tour-${variant}/options.txt")
+        doFirst {
+            if (options.exists()) return
+            options.parentFile.mkdirs()
+            options.text = ['onboardAccessibility:false', 'pauseOnLostFocus:false', 'soundCategory_master:0.0', ''].join('\n')
+        }
+    }
+    sourceSets.main.java.srcDir 'src/tour/java'
+    tasks.named('jar') { doFirst { throw new GradleException('Build without -Ptour') } }
+    processResources {
+        inputs.property 'tour', variant
+        filesMatching('metalpearl.mixins.json') {
+            filter { line -> line.contains('"client"') ? (variant == 'vanilla' ? '  "client": ["Tour", "TourInput"],' : "  \"client\": [\"BackendMixin\", ${packMixins}, \"Tour\", \"TourInput\"],") : line }
+        }
+    }
+}

@@ -1,0 +1,14 @@
+2026-12-18 23:07:23.189 java[74062:6359079] Metal API Validation Enabled
+MetalPearl device Apple M5 Pro
+[23:07:23] [Render thread/INFO] (Minecraft) Using graphics backend Metal, using drivers: Metal
+[23:07:27] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.4.1
+[23:07:29] [Server thread/INFO] (Minecraft) Changing view distance to 16, from 10
+[23:07:29] [Render thread/WARN] (Minecraft) Requested post effect does not exist: minecraft:end_of_frame
+[23:07:37] [Server thread/INFO] (Minecraft) System chat: [Player753: Set minecraft:overworld to time marker minecraft:noon]
+[23:07:37] [Server thread/INFO] (Minecraft) System chat: [Player753: Successfully filled 143 block(s)]
+[23:07:37] [Server thread/INFO] (Minecraft) System chat: [Player753: Summoned new Cow]
+[23:07:37] [Server thread/INFO] (Minecraft) System chat: [Player753: Summoned new Pig]
+[23:07:58] [Server thread/INFO] (Minecraft) System chat: [Player753: Set minecraft:overworld to time marker minecraft:midnight]
+[23:08:19] [Server thread/INFO] (Minecraft) System chat: [Player753: Set minecraft:overworld to time marker minecraft:noon]
+[23:08:31] [Server thread/INFO] (Minecraft) Saving worlds
+BUILD SUCCESSFUL in 1m 14s

@@ -1,0 +1,5 @@
+variant,phase,pixels,frames,fps,p50_ms,p95_ms,p99_ms,max_ms,over_16_667ms,over_50ms,min_chunks,max_chunks,unfocused_frames
+complementary1,steady,1708x960,1369,68.5,14.853,18.9,21.437,110.928,296,2,1057,1057,0
+complementary1,stream,1708x960,3683,61.37,14.776,23.696,43.375,401.212,941,31,987,1057,0
+complementary2,steady,1708x960,1196,59.81,15.968,20.819,28.973,258.076,445,6,1057,1057,0
+complementary2,stream,1708x960,3350,55.82,16.119,26.025,44.422,207.691,1448,29,980,1057,0

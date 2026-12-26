@@ -1,0 +1,16 @@
+view,sections_drawn,sections_in_reach,percent_off_without_filter_twice,most_off_without_filter_twice,percent_off_with_filter,most_off_with_filter,percent_off_drawing_only_what_is_in_view,most_off_drawing_only_what_is_in_view
+floor-east,16996,16996,2.920,197,0.000,0,0.352,67
+floor-low-north,6416,17304,0.000,0,0.000,0,0.000,0
+floor-north,7617,16996,2.920,211,0.000,0,0.029,26
+floor-south,7911,16996,2.920,211,0.000,0,0.000,0
+floor-west,5483,16996,2.920,214,0.000,0,0.000,0
+floor-morning-south,6758,17164,0.000,0,0.000,0,48.975,138
+floor-night,7081,16940,0.000,0,0.000,0,15.819,30
+floor-noon,8150,18032,0.000,2,0.000,0,1.617,151
+floor-rain,7374,16940,0.000,0,0.000,0,29.167,21
+hill-low-north,6944,18059,0.000,0,0.000,0,0.085,11
+end,4074,12347,6.934,39,0.000,0,0.000,0
+hill-into,4933,17807,0.000,0,0.000,0,0.000,0
+hill-low-south,6069,18059,0.089,7,0.089,7,0.091,13
+hill-morning,6105,17892,5.081,44,0.000,6,6.201,121
+hill-noon,8485,18815,0.000,0,0.000,0,0.222,77

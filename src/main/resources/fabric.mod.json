@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "metalpearl",
+  "version": "0.20.0",
+  "license": "GPL-3.0-or-later",
+  "environment": "client",
+  "mixins": ["metalpearl.mixins.json"],
+  "depends": {"minecraft":"26.4.1","fabricloader":">=0.20.1","java":">=25"}
+}

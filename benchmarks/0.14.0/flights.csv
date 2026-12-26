@@ -1,0 +1,16 @@
+order,code,pack,scene,fps,render_thread_ms,wait_for_gpu_ms,wait_for_screen_ms,gpu_busy_ms,native_calls_per_frame,render_thread_mb_per_frame,p99_ms,worst_ms,pack_ready_s,other_programs_percent_of_a_core
+1,0.14.0,Photon v1.3b,noon,119.7,3.6,0.0,4.8,8.0,5738,2.9,11.1,25,1.6,115
+2,0.14.0,BSL v10.1.3 HIGH,noon,117.8,5.6,0.1,2.8,7.9,6082,2.9,14.5,25,8.1,207
+3,0.14.0,Sildur's Vibrant Shaders v2.01 Extreme,noon,119.2,4.7,0.0,3.7,7.1,5579,2.6,11.5,17,0.9,218
+4,0.14.0,Complementary Reimagined r5.9.3,noon,102.0,7.5,1.9,0.4,9.6,6051,3.0,18.5,71,4.8,254
+5,0.13.2,Complementary Reimagined r5.9.3,noon,101.5,8.4,1.0,0.4,9.4,6012,3.0,19.1,60,1.6,235
+6,0.13.2,Complementary Reimagined r5.9.3,noon,102.1,8.3,0.9,0.6,9.2,5978,3.0,19.2,42,1.8,288
+7,0.14.0,Complementary Reimagined r5.9.3,noon,96.0,9.8,0.4,0.2,9.6,5928,3.0,20.8,211,1.7,308
+8,0.14.0,Sildur's Vibrant Shaders v2.01 Extreme,noon,110.5,7.5,0.4,1.1,7.9,5408,2.6,15.1,53,1.0,336
+9,0.14.0,BSL v10.1.3 HIGH,noon,89.1,10.5,0.6,0.1,10.0,6010,2.9,24.4,55,0.9,366
+10,0.14.0,Photon v1.3b,noon,86.0,6.9,2.4,2.3,10.4,5674,3.1,25.3,35,1.7,247
+11,0.14.0,Sildur's Vibrant Shaders v2.01 Extreme,noon,111.9,6.8,0.3,1.8,7.5,5410,2.5,16.7,148,0.8,240
+12,0.14.0,Photon v1.3b,noon,100.5,7.3,2.1,0.5,9.4,5651,3.0,18.8,91,1.8,255
+13,0.13.2,Complementary Reimagined r5.9.3,noon,82.0,5.8,2.9,3.5,10.5,5935,3.0,25.8,41,1.5,229
+14,0.14.0,BSL v10.1.3 HIGH,noon,93.3,10.1,0.4,0.2,8.7,6053,3.0,23.3,54,0.9,309
+15,0.14.0,Complementary Reimagined r5.9.3,noon,94.5,9.4,1.0,0.2,9.7,5967,3.0,20.9,108,2.0,254

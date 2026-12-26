@@ -1,0 +1,29 @@
+run,compiling,shaders,pause before each portal,place,seconds until the pack is on,frames,frames over 50 ms,seconds in those,worst frame ms
+1,"one after another, on the render thread",unknown to Metal,no,Overworld,19.0,104,90,17.8,523
+1,"one after another, on the render thread",unknown to Metal,no,Nether,14.8,136,72,13.3,490
+1,"one after another, on the render thread",unknown to Metal,no,End,16.1,180,70,13.9,436
+1,"one after another, on the render thread",unknown to Metal,no,Overworld again,4.1,93,57,3.5,112
+2,"one after another, on the render thread",unknown to Metal,no,Overworld,19.4,105,90,18.1,551
+2,"one after another, on the render thread",unknown to Metal,no,Nether,15.1,140,70,13.4,475
+2,"one after another, on the render thread",unknown to Metal,no,End,16.2,182,70,14.0,446
+2,"one after another, on the render thread",unknown to Metal,no,Overworld again,4.2,94,57,3.5,94
+3,"one after another, on the render thread",known,no,Overworld,4.9,131,57,3.9,95
+3,"one after another, on the render thread",known,no,Nether,4.4,145,56,3.4,117
+3,"one after another, on the render thread",known,no,End,4.4,169,55,3.1,78
+3,"one after another, on the render thread",known,no,Overworld again,4.6,95,57,3.9,89
+4,"helper threads",unknown to Metal,no,Overworld,4.8,542,2,0.2,107
+4,"helper threads",unknown to Metal,no,Nether,4.5,512,1,0.1,112
+4,"helper threads",unknown to Metal,no,End,4.5,539,0,0.0,43
+4,"helper threads",unknown to Metal,no,Overworld again,0.9,83,2,0.2,108
+5,"helper threads",unknown to Metal,no,Overworld,4.9,546,2,0.2,117
+5,"helper threads",unknown to Metal,no,Nether,5.0,566,2,0.2,111
+5,"helper threads",unknown to Metal,no,End,6.1,719,1,0.1,56
+5,"helper threads",unknown to Metal,no,Overworld again,1.1,90,3,0.3,109
+6,"helper threads",unknown to Metal,25 s,Overworld,4.7,478,4,0.5,206
+6,"helper threads",unknown to Metal,25 s,Nether,0.7,59,2,0.2,127
+6,"helper threads",unknown to Metal,25 s,End,0.8,87,0,0.0,48
+6,"helper threads",unknown to Metal,25 s,Overworld again,1.2,95,2,0.2,146
+7,"helper threads",known,no,Overworld,1.6,172,1,0.1,59
+7,"helper threads",known,no,Nether,1.7,194,0,0.0,47
+7,"helper threads",known,no,End,1.7,198,0,0.0,41
+7,"helper threads",known,no,Overworld again,0.9,97,1,0.1,53

@@ -1,0 +1,14 @@
+.gradle/
+build/
+run/
+native/target/
+*.log
+
+# Whoever has the release key can publish to every player.
+*.key
+
+# The working diary stays on this Mac.
+HANDOFF.md
+
+# Run data of the game when it is started from here.
+logs/
