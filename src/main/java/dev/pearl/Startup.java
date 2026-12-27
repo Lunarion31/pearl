@@ -29,7 +29,7 @@ final class Startup {
   }
 
   /** Must match ABI in native/src/lib.rs. Raise both when a command changes shape. */
-  static final int ABI = 12;
+  static final int ABI = 13;
 
   static final int MAX_FAILED_LAUNCHES = 3;
   private static final int KEPT_LINES = 200;

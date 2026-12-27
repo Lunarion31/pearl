@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.pearl.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["BackendMixin", "DeviceTrackerAccess", "SoundMixin", "ShaderMixin", "PassMixin", "HandAccess", "HandMixin", "TranslucentMixin", "LateMixin", "PhaseMixin", "SkyMixin", "VignetteMixin", "OptionsMixin", "OverlayMixin", "MovingBlockMixin", "SectionMixin", "BlockMixin", "BuilderAccess", "FaceMixin", "QuadMixin", "FluidMixin", "VertexMixin", "SubmitMixin", "RenderTypeAccess", "RenderTypeMixin", "PortalMixin", "GroupMixin", "EntityMixin", "BlockEntityState", "BlockEntityMixin", "ItemMixin", "ItemModelMixin", "ArmorMixin"],
+  "injectors": {"defaultRequire": 1}
+}

@@ -192,10 +192,7 @@ public final class Tags {
 
   /** How the game shades a face by its direction: 0 down, 1 up, 2 north and south, 3 west and east. */
   public static int side(BakedQuad face) {
-    // Liquids have no material, and the shader does not ask for their side.
-    var material = face.materialInfo();
-    var pretended = material == null ? null : material.shadeDirectionOverride();
-    return side(pretended == null ? face.direction() : pretended);
+    return Game.side(face);
   }
 
   static int side(Direction direction) {

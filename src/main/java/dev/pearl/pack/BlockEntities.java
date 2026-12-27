@@ -1,17 +1,13 @@
 package dev.pearl.pack;
 
-import com.mojang.blaze3d.pipeline.*;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.renderpearl.api.pipeline.*;
 import dev.pearl.mixin.RenderTypeAccess;
 import java.util.*;
 import java.util.function.UnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.client.renderer.pipeline.variant.*;
 import net.minecraft.client.renderer.rendertype.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
@@ -26,25 +22,12 @@ public final class BlockEntities {
   /** A shader define that no shader asks for. It only tells the twins apart. */
   static final String FLAG = "mp_BLOCK_ENTITY";
 
-  private static final List<EntityRenderPipelineVariant> VARIANTS =
-      List.of(
-          EntityRenderPipelineVariant.SOLID,
-          EntityRenderPipelineVariant.SOLID_GLINT,
-          EntityRenderPipelineVariant.CUTOUT,
-          EntityRenderPipelineVariant.CUTOUT_CULL,
-          EntityRenderPipelineVariant.BANNER_PATTERN,
-          EntityRenderPipelineVariant.TRANSLUCENT,
-          EntityRenderPipelineVariant.TRANSLUCENT_CULL,
-          EntityRenderPipelineVariant.TRANSLUCENT_EMISSIVE);
-
   private static final Map<RenderPipeline, RenderPipeline> twins = new LinkedHashMap<>();
   private static final Map<RenderType, RenderType> types = new WeakHashMap<>();
 
   static {
-    for (var variant : VARIANTS) {
-      var usual = RenderPipelines.entity(new RenderPipelines.EntityParameters(variant, null));
-      twins.computeIfAbsent(usual, BlockEntities::copy);
-    }
+    for (var usual : Game.blockEntities())
+      twins.computeIfAbsent(usual, p -> Game.marked(p, FLAG));
   }
 
   private BlockEntities() {}
@@ -56,24 +39,6 @@ public final class BlockEntities {
 
   static Collection<RenderPipeline> pipelines() {
     return twins.values();
-  }
-
-  private static RenderPipeline copy(RenderPipeline p) {
-    var defines = p.getShaderDefines();
-    var flags = new LinkedHashSet<>(defines.flags());
-    flags.add(FLAG);
-    return new RenderPipeline(
-        p.getLocation(),
-        p.getShaders(),
-        new ShaderDefines(defines.values(), flags),
-        p.getBindGroupLayouts(),
-        p.getColorTargetStates().toArray(ColorTargetState[]::new),
-        p.getDepthStencilState(),
-        p.getPolygonMode(),
-        p.isCull(),
-        p.getVertexFormatBindings().toArray(VertexFormat[]::new),
-        p.getPrimitiveTopology(),
-        p.pushConstantSize()) {};
   }
 
   /** What to draw something with that is submitted now. */

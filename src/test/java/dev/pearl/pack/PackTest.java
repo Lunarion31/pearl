@@ -823,6 +823,7 @@ public final class PackTest {
         alphaTest.gbuffers_water=GEQUAL .25
         alphaTest.gbuffers_basic=NEVER
         alphaTest.world0/gbuffers_basic=off
+        alphaTest.gbuffers_weather=false
         scale.composite=0.5
         scale.composite1=0.25 0.5 0.75
         size.buffer.colortex1=0.5 128
@@ -855,6 +856,7 @@ public final class PackTest {
     check(rules.blend("gbuffers_basic", 0, game).equals(game), "the game's own");
     check("!(c.a >= 0.25)".equals(rules.alpha("gbuffers_water", "").discards("c")), "alpha test");
     check(rules.alpha("gbuffers_basic", "0.5").discards("c").contains("< -1e9"), "never");
+    check(rules.alpha("gbuffers_weather", "0.1").equals(Rules.Alpha.OFF), "off, spelled false");
     check("!(c.a >= 0.5)".equals(rules.alpha("gbuffers_entities", "0.5").discards("c")), "cutout");
     check(rules.alpha("gbuffers_entities", "").discards("c") == null, "solid");
     check(rules.area("composite").equals(new Rules.Area(0.5f, 0, 0))
@@ -1084,7 +1086,7 @@ public final class PackTest {
     check(pack.world().covers(Geometry.Kind.SKY), "the whole sky");
     var seen = new TreeMap<String, String>();
     for (var pipeline : Geometry.pipelines()) {
-      check(!Geometry.dark(pipeline), "the game's cover under the horizon has no program");
+      check(!Game.dark(pipeline), "the game's cover under the horizon has no program");
       for (var place : List.of(Place.WORLD, Place.MOON)) {
         var geometry = Geometry.of(pipeline, place);
         if (geometry == null || !geometry.kind().above()) continue;
@@ -2657,6 +2659,10 @@ public final class PackTest {
   }
 
   private static void farTerrainCastsShadows() {
+    var away = new double[] {9, 0, 4.5, 9, 1e9, 0.25};
+    check(Arrays.equals(Shadows.nearest(6, i -> away[i]), new int[] {1, 5, 2, 0, 3, 4}),
+        "nearest first, equals in their order");
+    check(Shadows.nearest(0, i -> 0).length == 0, "nothing near");
     for (float lean : new float[] {0, -40, 25})
       for (int hour = 0; hour < 24; hour++) {
         float angle = hour * (float) java.lang.Math.PI / 12 + 0.01f;

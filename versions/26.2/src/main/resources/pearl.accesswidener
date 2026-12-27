@@ -1,0 +1,9 @@
+accessWidener	v2	official
+accessible	class	com/mojang/blaze3d/vulkan/glsl/SpvVariable
+accessible	method	com/mojang/blaze3d/vulkan/glsl/GlslCompiler	addToBindGroup	(Ljava/util/List;Lcom/mojang/blaze3d/vulkan/glsl/IntermediaryShaderModule;Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V
+accessible	class	net/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection
+accessible	method	net/minecraft/client/renderer/ItemInHandRenderer	evaluateWhichHandsToRender	(Lnet/minecraft/client/player/LocalPlayer;)Lnet/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection;
+accessible	field	net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	Lnet/minecraft/world/item/ItemStack;
+accessible	field	net/minecraft/client/renderer/ItemInHandRenderer	offHandItem	Lnet/minecraft/world/item/ItemStack;
+accessible	field	net/minecraft/client/renderer/ViewArea	sections	Lnet/minecraft/client/RotatingSectionStorage;
+accessible	method	com/mojang/blaze3d/pipeline/RenderPipeline	<init>	(Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/renderer/ShaderDefines;Ljava/util/List;[Lcom/mojang/blaze3d/pipeline/ColorTargetState;Lcom/mojang/blaze3d/pipeline/DepthStencilState;Lcom/mojang/blaze3d/platform/PolygonMode;Z[Lcom/mojang/blaze3d/vertex/VertexFormat;Lcom/mojang/blaze3d/PrimitiveTopology;I)V

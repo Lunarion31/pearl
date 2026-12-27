@@ -111,8 +111,8 @@ public final class StartupTest {
       check(
           shaderc_result_get_compilation_status(result) == shaderc_compilation_status_success,
           "test shader: " + shaderc_result_get_error_message(result));
-      var metal = Pipeline.translate(shaderc_result_get_bytes(result), "main", Pipeline.VERTEX);
-      check(metal.contains("[[buffer(" + Pipeline.PUSH_CONSTANTS + ")]]"), "push constants " + metal);
+      var metal = Msl.translate(shaderc_result_get_bytes(result), "main", Msl.VERTEX);
+      check(metal.contains("[[buffer(" + Msl.PUSH_CONSTANTS + ")]]"), "push constants " + metal);
       check(metal.contains("[[buffer(3)]]"), "uniform buffer " + metal);
     } finally {
       shaderc_result_release(result);

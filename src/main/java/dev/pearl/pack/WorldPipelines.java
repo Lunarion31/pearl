@@ -1,16 +1,12 @@
 package dev.pearl.pack;
 
 import com.mojang.blaze3d.pipeline.*;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.*;
 import dev.pearl.Warm;
-import dev.pearl.mixin.PipelineCacheAccess;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
-import net.minecraft.client.renderer.*;
 
 /**
  * Answers the game's pipeline requests while a pack draws the world. Covered geometry gets the
@@ -35,7 +31,7 @@ final class WorldPipelines implements AutoCloseable {
   // What helper threads have put together for those that wait.
   private final Map<Key, CompiledRenderPipeline> built = new ConcurrentHashMap<>();
   private boolean closed;
-  private final PipelineBuilder builder = new PipelineBuilder(RenderSystem.getDevice());
+  private final Originals originals = new Originals();
   private PipelineCache resources;
   private final boolean terrain;
   // The game's pipelines for terrain, by the names Sodium takes over for its own.
@@ -162,7 +158,14 @@ final class WorldPipelines implements AutoCloseable {
       resources = current;
     }
     return game.computeIfAbsent(
-        new Key(pipeline, Place.WORLD, layout), k -> original(pipeline, k.layout));
+        new Key(pipeline, Place.WORLD, layout),
+        k ->
+            originals.make(
+                pipeline,
+                states(pipeline, 0, List.of(0), ""),
+                depth(pipeline, false),
+                k.layout,
+                current));
   }
 
   private CompiledRenderPipeline compile(Key key) throws PackException {
@@ -184,7 +187,8 @@ final class WorldPipelines implements AutoCloseable {
     var geometry = program.geometry();
     var buffers = new ArrayList<CompiledRenderPipeline.CreateInfo.VertexBuffer>();
     var attributes = new ArrayList<CompiledRenderPipeline.CreateInfo.AttribBinding>();
-    if (!geometry.inputs().isEmpty()) {
+    if (!geometry.inputs().isEmpty()
+        || Game.TERRAIN_VERTICES && geometry.kind() == Geometry.Kind.TERRAIN) {
       var format = key.pipeline.getVertexFormatBinding(0);
       buffers.add(
           new CompiledRenderPipeline.CreateInfo.VertexBuffer(
@@ -213,44 +217,10 @@ final class WorldPipelines implements AutoCloseable {
         layout(group(key), true));
   }
 
-  /** The game's own pipeline, rebuilt so it fits a pass with more buffers. */
-  private CompiledRenderPipeline original(RenderPipeline p, RenderPassLayout layout) {
-    var copy =
-        new RenderPipeline(
-            p.getLocation(),
-            p.getShaders(),
-            Sodium.draws(p) ? plainFog(p.getShaderDefines()) : p.getShaderDefines(),
-            p.getBindGroupLayouts().stream()
-                .filter(l -> !Sodium.draws(p) || !FOG_LAYOUTS.contains(l))
-                .toList(),
-            states(p, 0, List.of(0), "").toArray(ColorTargetState[]::new),
-            depth(p, false),
-            p.getPolygonMode(),
-            p.isCull(),
-            p.getVertexFormatBindings().toArray(VertexFormat[]::new),
-            p.getPrimitiveTopology(),
-            p.pushConstantSize()) {};
-    return builder
-        .compilePipeline(
-            copy, layout.subpass(0), ((PipelineCacheAccess) resources).pearl$shaders())
-        .finishCompile();
-  }
-
-  // Sodium goes by the player's setting, but the game's better fog is off while a pack is on.
-  private static final Set<String> FOG = Set.of("IMPROVED_FOG", "CLOUDS_IN_FOG");
-  private static final List<BindGroupLayout> FOG_LAYOUTS =
-      List.of(BindGroupLayouts.SKY_SAMPLER, BindGroupLayouts.CLOUDS_SAMPLER);
-
-  private static ShaderDefines plainFog(ShaderDefines defines) {
-    var flags = new LinkedHashSet<>(defines.flags());
-    flags.removeAll(FOG);
-    return new ShaderDefines(defines.values(), flags);
-  }
-
   /** Buffers a program leaves alone are masked. The game's own programs have no name here. */
   private List<ColorTargetState> states(
       RenderPipeline pipeline, int group, List<Integer> drawn, String program) {
-    var usual = pipeline.getColorTargetStates().getFirst();
+    var usual = Originals.color(pipeline);
     return world.groups().get(group).stream()
         .map(
             b ->
@@ -263,23 +233,24 @@ final class WorldPipelines implements AutoCloseable {
   }
 
   /**
-   * Some layers, such as enchantment glint, redraw a surface and only accept the very same depth.
-   * The first layer may now come from another shader, so they get a little room instead.
+   * Some layers redraw a surface and only accept the very same depth. The first layer may now come
+   * from another shader, so they get a little room instead. Shimmer has holes to leave out, which
+   * only the very same depth tells apart.
    *
    * @param hides whether it covers what is behind it even if the game thinks otherwise
    */
   private static DepthStencilState depth(RenderPipeline pipeline, boolean hides) {
     var depth = pipeline.getDepthStencilState();
     if (depth != null && hides)
-      return new DepthStencilState(
+      return Originals.depth(
+          depth,
           depth.depthTest(),
           true,
           depth.depthBiasScaleFactor(),
-          depth.depthBiasConstant(),
-          depth.stencilTest());
-    if (depth == null || depth.depthTest() != CompareOp.EQUAL) return depth;
-    return new DepthStencilState(
-        CompareOp.GREATER_THAN_OR_EQUAL, depth.writeDepth(), 1, 10, depth.stencilTest());
+          depth.depthBiasConstant());
+    if (depth == null || depth.depthTest() != CompareOp.EQUAL || Game.shimmers(pipeline))
+      return depth;
+    return Originals.depth(depth, CompareOp.GREATER_THAN_OR_EQUAL, depth.writeDepth(), 1, 10);
   }
 
   /** Rain and the glow around a beacon's beam only do if the pack says so. */
@@ -304,12 +275,12 @@ final class WorldPipelines implements AutoCloseable {
           case GREATER_THAN_OR_EQUAL, EQUAL -> CompareOp.LESS_THAN_OR_EQUAL;
           default -> depth.depthTest();
         };
-    return new DepthStencilState(
+    return Originals.depth(
+        depth,
         test,
         depth.writeDepth(),
         -depth.depthBiasScaleFactor(),
-        -depth.depthBiasConstant(),
-        depth.stencilTest());
+        -depth.depthBiasConstant());
   }
 
   private static void closeAll(Map<Key, CompiledRenderPipeline> pipelines) {
@@ -327,6 +298,6 @@ final class WorldPipelines implements AutoCloseable {
     closeAll(built);
     closeAll(pack);
     closeAll(game);
-    builder.close();
+    originals.close();
   }
 }

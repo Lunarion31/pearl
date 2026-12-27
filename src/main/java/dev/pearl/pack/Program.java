@@ -170,7 +170,7 @@ record Program(
       }
       """;
 
-  private static final String DEFAULT_SHADOW =
+  private static final String TEXTURED =
       """
       #version 120
       uniform sampler2D gtexture;
@@ -195,7 +195,12 @@ record Program(
 
   /** Draws shadows for a pack that reads them without saying how. */
   static Stage defaultShadow(Map<String, String> macros) throws PackException {
-    return new Stage(Source.of("(default shadow shader)", DEFAULT_SHADOW), false, macros);
+    return new Stage(Source.of("(default shadow shader)", TEXTURED), false, macros);
+  }
+
+  /** Draws the enchantment shimmer for a pack that says nothing about it. */
+  static Stage defaultGlint(Map<String, String> macros) throws PackException {
+    return new Stage(Source.of("(default shimmer shader)", TEXTURED), false, macros);
   }
 
   /** A pass of our own, written like a pack's shader so it runs the same way. */
@@ -492,7 +497,7 @@ record Program(
     if (dissolve) before.append("mp_burn = vec3(mp_in_UV0, mp_Color.a);\nmp_Color.a = 1.0;\n");
     for (var v : vertex.attributes) {
       vertexHead.append(v.declaration()).append(";\n");
-      before.append(v.name() + " = " + attribute(vertex, v, world) + ";\n");
+      before.append(v.name() + " = " + attribute(vertex, v, world ? geometry : null) + ";\n");
       if (Geometry.UNKNOWN.contains(v.name())) ignored.add(v.name());
       if (Ids.SOURCES.containsKey(v.name())) ids.add(v.name());
     }
@@ -508,6 +513,7 @@ record Program(
             + (world && geometry.listed() ? "" : mesh ? Mesh.asked(NUMBERS) : NUMBERS)
             + (world ? geometry.load(shade, name, asked, mesh) : VERTEX)
             + vertexImages
+            + (world && !mesh && geometry.shimmers() ? "invariant gl_Position;\n" : "")
             + vertexHead;
     ByteBuffer corners;
     if (mesh) {
@@ -528,6 +534,7 @@ record Program(
                   + vertex.body
                   + "\n#line 1000001\nvoid main() {\n" + before + "mp_main();\n" + vertex.parts
                   + fitted
+                  + (world && !shadow && geometry.shimmers() ? SAME_PLACE : "")
                   + (world && !shadow ? WORLD_DEPTH : DEPTH)
                   + "}\n");
     var first = fragment.outputs.get(0);
@@ -813,6 +820,14 @@ record Program(
   // Packs write OpenGL depth from -1 to 1. Metal clips below 0.
   private static final String DEPTH = "gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;\n";
 
+  // Two programs of a pack may take different ways to the same place and round differently.
+  private static final String SAME_PLACE =
+      """
+      vec4 mp_own = mp_ftransform();
+      gl_Position = mix(gl_Position, mp_own,
+          lessThan(abs(gl_Position - mp_own), vec4(1e-5 * abs(mp_own.w))));
+      """;
+
   // Turning OpenGL depth around loses most of its digits far away. Ordinary geometry has a depth
   // that follows from w, so it gets the game's exact value and still fits what the game draws.
   private static final String WORLD_DEPTH =
@@ -947,12 +962,13 @@ record Program(
         + v.name() + "[i] = " + v.type() + "(0);\n";
   }
 
-  private static String attribute(Stage stage, Stage.Variable v, boolean world)
+  private static String attribute(Stage stage, Stage.Variable v, Geometry geometry)
       throws PackException {
+    boolean world = geometry != null;
     var tagged = Geometry.TAGGED.get(v.name());
     var value =
         world
-            ? tagged == null ? Geometry.attribute(v.name()) : "ivec4(mp_tag." + tagged + ")"
+            ? tagged == null ? geometry.attribute(v.name()) : "ivec4(mp_tag." + tagged + ")"
             : switch (v.name()) {
               case "vaPosition", "vaUV0" -> "mp_Vertex";
               case "vaColor" -> "mp_Color";

@@ -7,7 +7,6 @@ import com.mojang.renderpearl.api.buffers.*;
 import com.mojang.renderpearl.api.commands.*;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.*;
-import com.mojang.renderpearl.frontend.shaders.PipelineValidator;
 import com.mojang.renderpearl.util.*;
 import dev.pearl.*;
 import java.nio.*;
@@ -20,7 +19,6 @@ import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import org.joml.*;
-import org.lwjgl.system.MemoryUtil;
 
 /** One loaded pack on the GPU: its pipelines, its color buffers and their history. */
 final class PackRenderer implements AutoCloseable {
@@ -339,8 +337,7 @@ final class PackRenderer implements AutoCloseable {
         && id != null
         && (id.getPath().startsWith("textures/atlas/")
             || mc.getResourceManager().getResource(id).isPresent())) {
-      var handle = mc.getTextureManager().getTexture(id);
-      return new TextureViewAndSampler(handle.textureView(), handle.sampler());
+      return Game.texture(id);
     }
     return new TextureViewAndSampler(
         blanks.get(map == null ? "specular" : map).view,
@@ -468,7 +465,6 @@ final class PackRenderer implements AutoCloseable {
       PrimitiveTopology topology,
       RenderPassLayout layout)
       throws PackException {
-    var device = RenderSystem.getDevice();
     var name = "pearl/pack/" + program.name();
     var inputs = new ArrayList<CompiledRenderPipeline.CreateInfo.Uniform>();
     program.samplers()
@@ -481,8 +477,8 @@ final class PackRenderer implements AutoCloseable {
         new CompiledRenderPipeline.CreateInfo.Uniform(
             "mp_Uniforms", 0, Program.BLOCK, UniformType.UNIFORM_BUFFER, null));
     inputs.addAll(buffers);
-    try (var vertex = module(name, program.vertex(), ShaderType.VERTEX);
-        var fragment = module(name, program.fragment(), ShaderType.FRAGMENT)) {
+    try (var vertex = Warm.module(name, program.vertex(), ShaderType.VERTEX);
+        var fragment = Warm.module(name, program.fragment(), ShaderType.FRAGMENT)) {
       var info =
           new CompiledRenderPipeline.CreateInfo(
               name,
@@ -509,24 +505,11 @@ final class PackRenderer implements AutoCloseable {
                           && !s.startsWith(Program.COMPARED)
                           && !s.startsWith(Program.WHITE)))
         return Warm.pipeline(info);
-      PipelineValidator.validatePipelineCreateInfo(device.getDeviceInfo(), info);
-      var pipeline = device.compilePipeline(info).finishCompile();
+      var pipeline = Warm.checked(info);
       if (pipeline == null) throw new PackException(program.name() + " was refused, see the log");
       return pipeline;
     } catch (ShaderCompileException e) {
       throw new PackException(program.name() + ": " + e.getMessage(), e);
-    }
-  }
-
-  /** Minecraft frees the bytes when the module closes, so each module gets its own copy. */
-  private static SpvModule module(String name, ByteBuffer code, ShaderType type)
-      throws ShaderCompileException {
-    var bytes = MemoryUtil.memAlloc(code.remaining()).put(code.duplicate()).flip();
-    try {
-      return RenderSystem.getDevice().createSpvModule(name, bytes, type, "main");
-    } catch (ShaderCompileException | RuntimeException e) {
-      MemoryUtil.memFree(bytes);
-      throw e;
     }
   }
 
@@ -691,7 +674,11 @@ final class PackRenderer implements AutoCloseable {
   /** The world's own pass clears what it draws to, unless something has to be there before. */
   private void clear(Vector4fc fog) {
     for (var buffer : buffers.values())
-      buffer.begin(!prepares && pack.world().groups().getFirst().contains(buffer.index), fog);
+      buffer.begin(
+          Game.ONE_PASS
+              && !prepares
+              && pack.world().groups().getFirst().contains(buffer.index),
+          fog);
   }
 
   private void upload(GpuBuffer buffer) {
@@ -715,7 +702,7 @@ final class PackRenderer implements AutoCloseable {
             pack.world().groups().size() == 1 ? null : world::group);
     // Sodium has the game pass on its own numbers by this name, which are others.
     if (sodiumView != null) pass.keep("TerrainUniform");
-    if (place == Place.WORLD) worldPass = pass;
+    if (place == Place.WORLD) worldPass = pass.after(worldPass);
     return pass;
   }
 
@@ -820,7 +807,10 @@ final class PackRenderer implements AutoCloseable {
 
   /** Whether the pack still has deferred passes to run, so this has to wait. */
   boolean late(RenderPass pass, Runnable draw) {
-    return defers && worldPass != null && pass == worldPass && worldPass.late(draw);
+    return defers
+        && worldPass != null
+        && (pass == worldPass || !Game.ONE_PASS)
+        && worldPass.late(draw);
   }
 
   private void keepDepth(RenderTarget main, Image into) {
@@ -846,7 +836,7 @@ final class PackRenderer implements AutoCloseable {
     if (shadows != null && shadows.pipelines.owns(layout))
       return shadows.pipelines.get(asked, place, layout, resources);
     if (!world.owns(layout)) return null;
-    if (shadows != null && Geometry.spot(asked) || wholeSky && Geometry.dark(asked))
+    if (shadows != null && Game.spot(asked) || wholeSky && Game.dark(asked))
       return WorldPass.NOTHING;
     return world.get(asked, place == Place.SCREEN ? Place.HAND_WATER : place, layout, resources);
   }

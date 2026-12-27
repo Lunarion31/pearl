@@ -9,7 +9,6 @@ import java.nio.*;
 import java.util.*;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
@@ -37,8 +36,6 @@ abstract class ShadowTerrain implements AutoCloseable {
   static final int LINE = 8;
 
   static final ChunkSectionLayer[] LAYERS = ChunkSectionLayer.values();
-  static final int TEXEL = BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT.blockSize();
-
   /**
    * One layer of a section, with its lines of the table.
    *
@@ -132,31 +129,30 @@ abstract class ShadowTerrain implements AutoCloseable {
   /** What the game's terrain shader reads: the camera's rotation and the size of the atlas. */
   static GpuBufferSlice transform(Matrix4fc view) {
     var atlas = atlas();
-    return RenderSystem.getDynamicUniforms()
-        .writeTerrainTransform(view, atlas.getWidth(0), atlas.getHeight(0));
+    return Game.transform(view, atlas.getWidth(0), atlas.getHeight(0));
   }
 
   /**
    * Cuts a part into repeats.
    *
    * @param head a line of the table for the start of the part
-   * @param texels from one face to the next
+   * @param step from one face to the next, as in {@link Game#place}
    */
-  static Part split(GpuBuffer faces, int[] head, int count, int texels) {
+  static Part split(GpuBuffer faces, int[] head, int count, int step) {
     int most = SIZES[0], left = count % most;
     var whole = new int[count / most * LINE];
     for (int i = 0; i < count / most; i++)
-      System.arraycopy(line(head, i * most, most, texels), 0, whole, i * LINE, LINE);
+      System.arraycopy(line(head, i * most, most, step), 0, whole, i * LINE, LINE);
     int size = 0;
     while (size + 1 < SIZES.length && SIZES[size + 1] >= left) size++;
-    var rest = left == 0 ? new int[0] : line(head, count - left, left, texels);
+    var rest = left == 0 ? new int[0] : line(head, count - left, left, step);
     return new Part(faces, whole, rest, size);
   }
 
-  static int[] line(int[] head, int first, int faces, int texels) {
+  static int[] line(int[] head, int first, int faces, int step) {
     var line = head.clone();
     line[3] = faces;
-    line[4] += first * texels;
+    line[4] += first * step;
     line[6] = first * 4;
     return line;
   }
@@ -235,9 +231,9 @@ abstract class ShadowTerrain implements AutoCloseable {
     if (all.isEmpty()) return;
     pass.setIndexBuffer(
         corners, RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).type());
-    pipeline(pass, layer);
+    Game.setPipeline(pass, layer);
     for (var repeats : all) {
-      pass.setUniform("TerrainVertexBuffer", repeats.faces.slice());
+      Game.setFaces(pass, repeats.faces);
       for (int i = 0; i < SIZES.length; i++) {
         int count = repeats.lines[i].size / LINE;
         if (count > 0) pass.drawIndexed(SIZES[i] * 6, count, 0, 0, repeats.first[i]);
@@ -245,17 +241,11 @@ abstract class ShadowTerrain implements AutoCloseable {
     }
   }
 
-  static void pipeline(RenderPass pass, ChunkSectionLayer layer) {
-    pass.setPipeline(
-        RenderSystem.getCompiledPipeline(
-            layer.pipeline(false, false, false, false, null, false), pass.activeSubpass()));
-  }
-
   /** The same as the game binds for its terrain, and the table. */
   final void bind(RenderPass pass) {
     RenderSystem.bindDefaultUniforms(pass);
     var samplers = RenderSystem.getSamplerCache();
-    pass.setUniform("TerrainUniform", transform);
+    Game.setTransform(pass, transform);
     pass.setUniform("Sampler0", atlas(), samplers.getClampToEdge(FilterMode.NEAREST, true));
     pass.setUniform(
         "Sampler2",
@@ -265,10 +255,7 @@ abstract class ShadowTerrain implements AutoCloseable {
   }
 
   private static GpuTextureView atlas() {
-    return Minecraft.getInstance()
-        .getTextureManager()
-        .getTexture(TextureAtlas.LOCATION_BLOCKS)
-        .textureView();
+    return Game.texture(TextureAtlas.LOCATION_BLOCKS).view();
   }
 
   private static ByteBuffer bytes(int size) {

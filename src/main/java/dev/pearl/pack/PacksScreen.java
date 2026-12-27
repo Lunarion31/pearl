@@ -1,6 +1,5 @@
 package dev.pearl.pack;
 
-import com.mojang.blaze3d.Blaze3D;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.List;
@@ -76,7 +75,7 @@ public final class PacksScreen extends Screen {
     var folder = game.resolve("shaderpacks");
     try {
       Files.createDirectories(folder);
-      Blaze3D.openPath(folder);
+      Game.open(folder);
     } catch (IOException e) {
       trouble = "Cannot open " + folder;
     }

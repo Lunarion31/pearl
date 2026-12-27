@@ -66,6 +66,11 @@ final class WorldPass implements RenderPass {
     kept = name;
   }
 
+  /** Takes the place of the pass before, which there is none of in this version. */
+  WorldPass after(WorldPass before) {
+    return this;
+  }
+
   /** Runs other passes in between, once, and continues with the same textures and buffers. */
   void split(Runnable work) {
     if (split) return;

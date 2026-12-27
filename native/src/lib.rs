@@ -130,7 +130,7 @@ extern "system" fn Java_dev_pearl_Probe_frame(
 }
 
 // Must match Startup.ABI. Raise both when a command changes shape.
-const ABI: i32 = 12;
+const ABI: i32 = 13;
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_dev_pearl_Metal_describe<'a>(

@@ -1,13 +1,19 @@
 package dev.pearl;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.*;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
+import com.mojang.renderpearl.frontend.shaders.PipelineValidator;
+import com.mojang.renderpearl.util.*;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import org.lwjgl.system.MemoryUtil;
 
 /** What shader packs need from Metal that the game has no call for. */
 public final class Warm {
@@ -28,14 +34,14 @@ public final class Warm {
     var type = vertex ? ShaderType.VERTEX : ShaderType.FRAGMENT;
     Metal.command(
         Metal.SHADER,
-        Pipeline.ahead(code, vertex ? Pipeline.corners(code) : Pipeline.FRAGMENT),
+        Msl.ahead(code, vertex ? Msl.corners(code) : Msl.FRAGMENT),
         type.ordinal());
   }
 
   /** The same for a compute program, with what {@link Compute} takes. */
   public static void rehearse(ByteBuffer code, int x, int y, int z, int shared) {
     formats();
-    Pipeline.ahead(code, Pipeline.COMPUTE);
+    Msl.ahead(code, Msl.COMPUTE);
     new Compute(code, x, y, z, shared).close();
   }
 
@@ -60,7 +66,33 @@ public final class Warm {
 
   /** The pack is on or gone, so nobody asks for its shaders again. */
   public static void forget() {
-    Pipeline.forget();
+    Msl.forget();
+  }
+
+  /** Minecraft frees the bytes when the module closes, so each module gets its own copy. */
+  public static SpvModule module(String name, ByteBuffer code, ShaderType type)
+      throws ShaderCompileException {
+    var bytes = MemoryUtil.memAlloc(code.remaining()).put(code.duplicate()).flip();
+    try {
+      return RenderSystem.getDevice().createSpvModule(name, bytes, type, "main");
+    } catch (ShaderCompileException | RuntimeException e) {
+      MemoryUtil.memFree(bytes);
+      throw e;
+    }
+  }
+
+  /** Builds a pipeline with the game's own check. Null if that refuses it. */
+  public static CompiledRenderPipeline checked(CompiledRenderPipeline.CreateInfo info)
+      throws ShaderCompileException {
+    var device = RenderSystem.getDevice();
+    PipelineValidator.validatePipelineCreateInfo(device.getDeviceInfo(), info);
+    return device.compilePipeline(info).finishCompile();
+  }
+
+  /** Whether a pass has the usual one picture and maybe a depth. */
+  public static boolean plain(RenderPassDescriptor asked) {
+    var layout = asked.layout();
+    return layout == RenderPassLayouts.COLOR_DEPTH || layout == RenderPassLayouts.COLOR_ONLY;
   }
 
   /** Builds a pipeline without the game's own check, which refuses textures with a depth. */
@@ -115,6 +147,6 @@ public final class Warm {
 
   /** Whether a pack's shader makes whole triangles, in the place of a vertex shader. */
   public static boolean mesh(ByteBuffer code) {
-    return Pipeline.mesh(code);
+    return Msl.mesh(code);
   }
 }

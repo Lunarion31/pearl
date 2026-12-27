@@ -277,7 +277,7 @@ final class Rules {
     boolean full = fullScreen(program);
     return switch (parts[0]) {
       case "alphaTest" ->
-          parts.length > 2 || full && !value.equals("off")
+          parts.length > 2 || full && !value.matches("off|false")
               ? null
               : (Boolean) readAlpha(program, value);
       case "blend" -> parts.length > 3 ? null : (Boolean) readBlend(program, parts, value);
@@ -307,7 +307,8 @@ final class Rules {
   private boolean readAlpha(String program, String value) {
     var words = value.split("\\s+");
     var test = words[0].replaceFirst("^GL_", "");
-    if (value.equals("off")) alphas.put(program, Alpha.OFF);
+    // Packs write both words, and Iris takes both.
+    if (value.matches("off|false")) alphas.put(program, Alpha.OFF);
     else if (words.length > 2 || words.length == 2 && !words[1].matches("\\d+\\.?\\d*|\\.\\d+"))
       return false;
     else if (test.equals("NEVER")) alphas.put(program, new Alpha("<", "-1e9"));

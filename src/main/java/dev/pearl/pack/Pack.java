@@ -149,7 +149,7 @@ record Pack(
   static final Map<String, String> MACROS =
       new HashMap<>(
           Map.of(
-              "MC_VERSION", "260401",
+              "MC_VERSION", Game.VERSION,
               "MC_GL_VERSION", "460",
               "MC_GLSL_VERSION", "460",
               // Packs take the name of this system for its old OpenGL, and leave things out that
@@ -175,7 +175,7 @@ record Pack(
     // Lists may hold tags, which count less than single names.
     MACROS.put("IRIS_TAG_SUPPORT", "2");
     // Packs may draw the shimmer of enchanted things themselves, see Program.
-    MACROS.put("IRIS_INLINE_GLINT", "");
+    if (Game.INLINE_GLINT) MACROS.put("IRIS_INLINE_GLINT", "");
     for (int i = 0; i < Geometry.STAGES.size(); i++)
       MACROS.put("MC_RENDER_STAGE_" + Geometry.STAGES.get(i), "" + i);
   }
@@ -262,6 +262,10 @@ record Pack(
   static boolean colorsShadow(String program) {
     return drawsShadow(program) || group(program).equals("shadowcomp");
   }
+
+  /** What may draw the enchantment shimmer, best first. */
+  private static final List<String> SHIMMERS =
+      List.of("gbuffers_armor_glint", "gbuffers_textured", "gbuffers_basic");
 
   private static final Set<String> WORLD_SAMPLERS =
       Set.of("gtexture", "tex", "normals", "specular");
@@ -528,6 +532,11 @@ record Pack(
       if (shadow ? drawsShadow(name) : name.matches("gbuffers_\\w+")) available.add(name);
     }
     if (shadow) available.add("shadow");
+    // The shimmer needs the very same depth as what is under it, which the game's shader does not
+    // get once that comes from the pack.
+    else if (!Game.INLINE_GLINT
+        && available.stream().anyMatch(name -> !SHIMMERS.contains(name))
+        && Collections.disjoint(available, SHIMMERS)) available.add(SHIMMERS.getFirst());
     var uses = new LinkedHashSet<Use>();
     for (var pipeline : Geometry.pipelines())
       for (var place : shadow ? List.of(Place.SHADOW) : CAMERA) {
@@ -541,7 +550,12 @@ record Pack(
             needed,
             program -> {
               boolean own = names.contains(program + ".fsh");
-              var fragment = own ? origin.fragment(program) : Program.defaultShadow(origin.macros);
+              var fragment =
+                  own
+                      ? origin.fragment(program)
+                      : shadow
+                          ? Program.defaultShadow(origin.macros)
+                          : Program.defaultGlint(origin.macros);
               if (shadow && !fragment.listed) fragment.targets = List.of(0, 1);
               var vertex =
                   own ? origin.vertex(program, true) : Program.defaultVertex(origin.macros, true);

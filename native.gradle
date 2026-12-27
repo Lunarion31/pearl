@@ -1,0 +1,27 @@
+// The library that talks to Metal. Every version of the game gets the same one.
+def home = buildscript.sourceFile.parentFile
+def nativeBuild = tasks.register('nativeBuild', Exec) {
+    workingDir "$home/native"
+    commandLine 'cargo', 'build', '--locked', '--release', '--target', 'aarch64-apple-darwin'
+    // Error messages name source files, and a library its own place. Where those were on the
+    // building Mac is nobody's business.
+    def flags = [
+        "--remap-path-prefix=${System.getProperty('user.home')}=/home",
+        "--remap-path-prefix=${home}=/pearl",
+        '-Clink-arg=-Wl,-install_name,@rpath/libpearl.dylib'
+    ]*.toString()
+    environment 'CARGO_ENCODED_RUSTFLAGS', flags.join('\u001f')
+    inputs.property 'flags', flags
+    inputs.files(fileTree("$home/native/src"), "$home/native/Cargo.toml", "$home/native/Cargo.lock", fileTree("$home/shaders"))
+    outputs.file "$home/native/target/aarch64-apple-darwin/release/libpearl.dylib"
+}
+processResources {
+    dependsOn nativeBuild
+    from("$home/native/target/aarch64-apple-darwin/release/libpearl.dylib") { into 'macos-arm64' }
+    // Startup compares both the packaged and the extracted library with this digest.
+    doLast {
+        def library = new File(destinationDir, 'macos-arm64/libpearl.dylib')
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(library.bytes)
+        new File(library.parentFile, 'libpearl.sha256').text = digest.encodeHex().toString()
+    }
+}

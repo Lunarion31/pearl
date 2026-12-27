@@ -56,6 +56,7 @@ const REHEARSE: i32 = 48;
 const MEMORY: i32 = 49;
 const BIND_MEMORY: i32 = 50;
 const PEEK: i32 = 51;
+const LEAVE_PASS: i32 = 52;
 // A load action of our own: the area CLEAR_AREA names is cleared, the rest is kept.
 const CLEAR_PART: usize = 3;
 // Texture uses the game has no name for. Its own stay below these.
@@ -63,9 +64,10 @@ const VOLUME: usize = 1 << 30;
 const SHADER_WRITE: usize = 1 << 29;
 const FRAMES: usize = 3;
 const TARGETS: usize = 8;
-const ARITY: [usize; 52] = [
+const ARITY: [usize; 53] = [
     0, 0, 1, 3, 0, 1, 0, 0, 1, 6, 4, 6, 1, 3, 4, 7, 2, 0, 10, 0, 0, 9, 7, 9, 4, 4, 0, 4, 2, 3, 7,
     0, 1, 1, 0, 2, 5, 8, 2, 1, 4, 1, 3, 3, 4, 5, 3, 1, 9, 2, 2, 2,
+    0,
 ];
 // How many textures a shader can name on any Apple silicon Mac.
 const TEXTURES: usize = 128;
@@ -224,6 +226,10 @@ struct Game {
     depth: MTLPixelFormat,
     // What to clear in the open pass once its area is known, and the pipelines that do it.
     partial: Partial,
+    // What the open pass draws to, as ATTACHMENT was told.
+    attached: Vec<[usize; 10]>,
+    // Set once a pass is done that the next one may go on with.
+    left: Option<Left>,
     wipes: HashMap<Wipe, (Pipeline, Obj<dyn MTLDepthStencilState>)>,
     w: usize,
     h: usize,
@@ -298,6 +304,8 @@ fn counted(format: usize) -> MTLTextureUsage {
 /// By default Metal assumes that no number is ever infinite or invalid. Shader packs count on both.
 fn exact_enough() -> Retained<MTLCompileOptions> {
     let options = MTLCompileOptions::new();
+    // For shaders that ask to put the same thing in the same place as another one.
+    options.setPreserveInvariance(true);
     if options.respondsToSelector(sel!(setMathMode:)) {
         options.setMathMode(MTLMathMode::Relaxed);
     } else {
@@ -306,6 +314,13 @@ fn exact_enough() -> Retained<MTLCompileOptions> {
         options.setFastMathEnabled(false);
     }
     options
+}
+
+/// A pass nobody draws to any more, still open. Older versions of the game start one for each thing
+/// they draw, and Metal would write everything out and read it back every time.
+struct Left {
+    attached: Vec<[usize; 10]>,
+    enc: Obj<dyn MTLRenderCommandEncoder>,
 }
 
 /// Clears of only a part of their attachments. Metal's own always fill all of it.
@@ -553,6 +568,8 @@ impl Game {
             colors: [MTLPixelFormat::Invalid; TARGETS],
             depth: MTLPixelFormat::Invalid,
             partial: Partial::default(),
+            attached: Vec::new(),
+            left: None,
             wipes: HashMap::new(),
             w: 0,
             h: 0,
@@ -572,6 +589,7 @@ impl Game {
         Ok(cmd)
     }
     fn flush(&mut self) -> Result<()> {
+        self.end_left();
         if self.enc.is_some() || self.compute.is_some() {
             return Err("Submission inside render pass".into());
         }
@@ -621,6 +639,21 @@ impl Game {
         lib.newFunctionWithName(&lib.functionNames().objectAtIndex(0))
             .ok_or("MSL entry".into())
     }
+    /// Whether a pass goes on where the one before stopped: same places, and nothing is cleared.
+    fn goes_on(&self) -> bool {
+        self.left.as_ref().is_some_and(|left| {
+            left.attached.len() == self.attached.len()
+                && left.attached.iter().zip(&self.attached).all(|(a, b)| {
+                    // Stored before, loaded now.
+                    a[0] == b[0] && a[9] == b[9] && a[2] == 1 && b[1] == 1 && b[2] == 1
+                })
+        })
+    }
+    fn end_left(&mut self) {
+        if let Some(left) = self.left.take() {
+            left.enc.endEncoding();
+        }
+    }
     fn encoder(&self) -> Result<&ProtocolObject<dyn MTLRenderCommandEncoder>> {
         self.enc.as_deref().ok_or("Outside render pass".into())
     }
@@ -637,6 +670,26 @@ impl Game {
         bytes: Option<NonNull<c_void>>,
         len: usize,
     ) -> Result<usize> {
+        // These do not touch what is being encoded.
+        if self.left.is_some()
+            && !matches!(
+                op,
+                RELEASE
+                    | TEXTURE
+                    | VIEW
+                    | SAMPLER
+                    | SHADER
+                    | LAYOUT
+                    | ATTRIBUTE
+                    | BLEND
+                    | COLOR_TARGET
+                    | BUFFER
+                    | ATTACHMENT
+                    | BEGIN_PASS
+            )
+        {
+            self.end_left();
+        }
         let f = |i: usize| f32::from_bits(a[i] as u32);
         let ptr = || bytes.ok_or("Missing direct buffer");
         // The Java bridge supplies RenderPearl-validated indices and ranges. Direct
@@ -952,6 +1005,7 @@ impl Game {
                 return Ok(usize::from(self.timeline.completed >= a[0]));
             }
             ATTACHMENT => {
+                self.attached.push(a.try_into().unwrap());
                 let t = self.textures.get(&a[0]).ok_or("Missing attachment")?;
                 self.w = t.width();
                 self.h = t.height();
@@ -1002,6 +1056,20 @@ impl Game {
                 }
             }
             BEGIN_PASS => {
+                if self.goes_on() {
+                    let enc = self.left.take().unwrap().enc;
+                    enc.setViewport(MTLViewport {
+                        originX: 0.0,
+                        originY: 0.0,
+                        width: self.w as f64,
+                        height: self.h as f64,
+                        znear: 0.0,
+                        zfar: 1.0,
+                    });
+                    self.enc = Some(enc);
+                    return Ok(1);
+                }
+                self.end_left();
                 let cmd = self.command()?;
                 self.enc = Some(
                     cmd.renderCommandEncoderWithDescriptor(&self.pass)
@@ -1050,8 +1118,14 @@ impl Game {
                     e.drawPrimitives_vertexStart_vertexCount(MTLPrimitiveType::Triangle, 0, 3);
                 }
             }
-            END_PASS => {
-                self.enc.take().ok_or("Missing pass")?.endEncoding();
+            END_PASS | LEAVE_PASS => {
+                let enc = self.enc.take().ok_or("Missing pass")?;
+                let attached = std::mem::take(&mut self.attached);
+                if op == LEAVE_PASS {
+                    self.left = Some(Left { attached, enc });
+                } else {
+                    enc.endEncoding();
+                }
                 self.partial = Partial::default();
 
                 self.pass = MTLRenderPassDescriptor::new();
@@ -2250,6 +2324,31 @@ fragment float4 f(constant float4& c [[buffer(22)]]) { return c; }";
                 let rows = [0, 1, 2, 3].map(|row| texels[row * 4]);
                 assert_eq!(rows, [!0, 0, !0, 0], "indexed {indexed}");
             }
+        });
+    }
+    #[test]
+    fn a_pass_goes_on_where_the_last_one_stopped() {
+        autoreleasepool(|_| {
+            let mut g = Game::new().unwrap();
+            let [one, other] =
+                [0, 1].map(|_| g.run(TEXTURE, &[70, 4, 4, 1, 1, 0], None, 0).unwrap());
+            let mut begin = |target: usize, load: usize| {
+                g.run(ATTACHMENT, &[target, load, 1, 0, 0, 0, 0, 0, 0, 0], None, 0)
+                    .unwrap();
+                let joined = g.run(BEGIN_PASS, &[], None, 0).unwrap();
+                g.run(LEAVE_PASS, &[], None, 0).unwrap();
+                joined
+            };
+            assert_eq!(begin(one, 2), 0, "the first");
+            assert_eq!(begin(one, 1), 1, "the same");
+            assert_eq!(begin(one, 2), 0, "a clear");
+            assert_eq!(begin(other, 1), 0, "another texture");
+            assert_eq!(begin(one, 1), 0, "back again");
+            g.run(SUBMIT, &[], None, 0).unwrap();
+            g.run(ATTACHMENT, &[one, 1, 1, 0, 0, 0, 0, 0, 0, 0], None, 0)
+                .unwrap();
+            assert_eq!(g.run(BEGIN_PASS, &[], None, 0).unwrap(), 0, "a new frame");
+            g.run(END_PASS, &[], None, 0).unwrap();
         });
     }
     // Every triangle covers the row that its corners name and adds the width of the picture to it, so

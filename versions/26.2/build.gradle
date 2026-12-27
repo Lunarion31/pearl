@@ -1,0 +1,109 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
+}
+version = '0.21.0'
+group = 'dev.pearl'
+def home = file('../..')
+dependencies {
+    minecraft 'com.mojang:minecraft:26.2'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+}
+loom { accessWidenerPath = file('src/main/resources/pearl.accesswidener') }
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+apply from: "$home/native.gradle"
+
+// Files both versions share are kept in the main source. Only the names of packages differ, and
+// what this version has no word for, which Pearl's own classes stand in for.
+def own = fileTree('src/main/java/dev/pearl').matching { include '**/*.java' }
+def versioned = own.files.collect { file('src/main/java/dev/pearl').toPath().relativize(it.toPath()).toString() }
+def shared = ['Hooks', 'Commands', 'Msl', 'Drawing', 'Arena', 'Memory', 'Compute', 'Startup', 'pack/*'].collect { it + '.java' } + [
+    'SoundMixin', 'DeviceTrackerAccess', 'VignetteMixin', 'OptionsMixin', 'OverlayMixin', 'MovingBlockMixin',
+    'SectionMixin', 'BlockMixin', 'SubmitMixin', 'GroupMixin', 'EntityMixin', 'BlockEntityState', 'BlockEntityMixin',
+    'ItemMixin', 'ItemModelMixin'
+].collect { "mixin/${it}.java".toString() }
+def names = [
+    // This version opens its window with GLFW and comes without SDL.
+    [/import static org\.lwjgl\.sdl\.[^\n]*\n/, ''],
+    [/import com\.mojang\.renderpearl\.api\.pipeline\.\*;/, 'import com.mojang.blaze3d.*;\nimport com.mojang.blaze3d.pipeline.*;\nimport com.mojang.blaze3d.platform.*;\nimport com.mojang.blaze3d.shaders.ShaderType;\nimport dev.pearl.*;'],
+    [/import com\.mojang\.renderpearl\.api\.pipeline\.RenderPassLayout;/, 'import dev.pearl.*;'],
+    [/import com\.mojang\.renderpearl\.util\.\*;/, 'import com.mojang.blaze3d.vulkan.glsl.ShaderCompileException;'],
+    [/import com\.mojang\.renderpearl\.api\.commands\.\*;/, 'import com.mojang.blaze3d.systems.*;\nimport dev.pearl.*;'],
+    [/import com\.mojang\.renderpearl\.api\.commands\.RenderPass;/, 'import dev.pearl.PackPass;'],
+    [/com\.mojang\.renderpearl\.api\.pipeline\.PrimitiveTopology/, 'com.mojang.blaze3d.PrimitiveTopology'],
+    [/com\.mojang\.renderpearl\.api\.commands\.GpuFence/, 'com.mojang.blaze3d.buffers.GpuFence'],
+    [/com\.mojang\.renderpearl\.api\.pipeline\.BlendFactor/, 'com.mojang.blaze3d.platform.BlendFactor'],
+    [/com\.mojang\.renderpearl\.api\.pipeline\.IndexType/, 'com.mojang.blaze3d.IndexType'],
+    [/com\.mojang\.renderpearl\.api\.buffers\.TransientMemory/, 'com.mojang.blaze3d.systems.TransientMemory'],
+    [/com\.mojang\.renderpearl\.api\.(GpuFormat|\*)/, 'com.mojang.blaze3d.$1'],
+    [/com\.mojang\.renderpearl\.api\.(buffers|textures|pipeline)\./, 'com.mojang.blaze3d.$1.'],
+    [/com\.mojang\.renderpearl\.(api\.commands|api\.device|backend\.api)\./, 'com.mojang.blaze3d.systems.'],
+    // Caves have no tag yet, and their names lead to the same.
+    [/ *TAGS\.put\(BiomeTags\.IS_CAVE, "NONE"\);\n/, ''],
+    // The interface hands the mouse around.
+    [/\b(extractContent)\(GuiGraphicsExtractor graphics, boolean hovered\)/, '$1(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float part)'],
+    [/\b(extractContents|extractWidgetRenderState|extractRenderState)\(GuiGraphicsExtractor graphics\)/, '$1(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float part)'],
+    [/\bextractRenderState\(graphics\)/, 'extractRenderState(graphics, mouseX, mouseY, part)'],
+    [/Reason\.PLATFORM_ERROR/, 'Reason.OTHER'],
+    [/RenderSystem\s*\.getDevice\(\)\s*\.createCommandEncoder\(\)\s*\.createRenderPass\(/, 'PackPass.open('],
+    [/\bencoder\.createRenderPass\(/, 'PackPass.open('],
+    [/\bRenderPass\b/, 'PackPass'],
+    [/\bRenderPassDescriptor\b/, 'PassPlan'],
+    [/\bCompiledRenderPipeline\b/, 'PackPipeline'],
+    [/\bColorTargetState\b/, 'ColorState'],
+    [/\bPipelineCache\b/, 'Object'],
+].collect { [it[0].toString(), it[1].toString()] }
+def sharedSource = tasks.register('sharedSource') {
+    def from = file("$home/src/main/java/dev/pearl")
+    def into = layout.buildDirectory.dir('shared/dev/pearl').get().asFile
+    def files = fileTree(from) { include shared; exclude versioned }
+    inputs.files files
+    inputs.property 'names', names
+    outputs.dir into
+    doLast {
+        into.deleteDir()
+        files.each { source ->
+            def target = new File(into, from.toPath().relativize(source.toPath()).toString())
+            target.parentFile.mkdirs()
+            target.text = names.inject(source.text) { text, name -> text.replaceAll(name[0], name[1]) }
+        }
+    }
+}
+sourceSets.main.java.srcDir sharedSource.map { layout.buildDirectory.dir('shared').get() }
+processResources { from("$home/src/main/resources") { include 'assets/pearl/*.png' } }
+
+// Development only: walks through the game's features and takes pictures, with Metal or without.
+if (project.hasProperty('tour')) {
+    def variant = project.property('tour')
+    loom.runs.client {
+        runDir "run/tour-${variant}"
+        vmArg "-Dpearl.tour=${variant}"
+        vmArg '-Xmx4G'
+        vmArg "-Dpearl.fixtures=${home}/src/test/resources/shaderpacks"
+    }
+    tasks.named('runClient') {
+        def options = file("run/tour-${variant}/options.txt")
+        doFirst {
+            if (options.exists()) return
+            options.parentFile.mkdirs()
+            options.text = ['onboardAccessibility:false', 'pauseOnLostFocus:false', 'soundCategory_master:0.0', 'preferredGraphicsBackend:"vulkan"', ''].join('\n')
+        }
+    }
+    // This version counts mouse buttons from 0.
+    def tourNames = ['mc.options)': 'mc.options, true)', 'new MouseButtonInfo(1, 0)': 'new MouseButtonInfo(0, 0)']
+    if (project.hasProperty('patient')) tourNames['stop("resources", 6,'] = 'stop("resources", 20,'
+    def tourSource = tasks.register('tourSource', Sync) {
+        inputs.property 'names', tourNames
+        from "$home/src/tour/java"
+        into layout.buildDirectory.dir('tour')
+        filter { line -> tourNames.inject(line) { text, from, to -> text.replace(from, to) } }
+    }
+    sourceSets.main.java.srcDir tourSource.map { layout.buildDirectory.dir('tour').get() }
+    tasks.named('jar') { doFirst { throw new GradleException('Build without -Ptour') } }
+    processResources {
+        inputs.property 'tour', variant
+        filesMatching('pearl.mixins.json') {
+            def tools = '"Tour", "TourInput"'
+            filter { line -> !line.contains('"client"') ? line : variant == 'vanilla' ? "  \"client\": [${tools}]," : line.replace('],', ", ${tools}],") }
+        }
+    }
+}

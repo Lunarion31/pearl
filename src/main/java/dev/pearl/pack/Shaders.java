@@ -7,7 +7,6 @@ import com.mojang.renderpearl.api.pipeline.*;
 import dev.pearl.Warm;
 import java.util.*;
 import net.minecraft.client.*;
-import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.OptionsRenderState;
@@ -82,21 +81,16 @@ public final class Shaders {
     // A player without clouds keeps it that way.
     if (clouds != null && options.cloudStatus != CloudStatus.OFF)
       options.cloudStatus = CloudStatus.valueOf(clouds.toUpperCase(Locale.ROOT));
-    // Both spread the world over buffers of the game's own, which a pack replaces.
-    options.improvedTransparency = false;
-    options.improvedFog = false;
+    Game.plain(options);
     place = Place.WORLD;
   }
 
   /** Called for every render pass. Returns null for those that do not draw the world. */
   public static RenderPass open(CommandEncoder encoder, RenderPassDescriptor asked) {
-    if (place == null || place == Place.SHADOW) return null;
-    var layout = asked.layout();
-    if (layout != RenderPassLayouts.COLOR_DEPTH && layout != RenderPassLayouts.COLOR_ONLY)
-      return null;
+    if (place == null || !Warm.plain(asked)) return null;
     var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
     if (asked.attachments().getFirst().textureView() != main.getColorTextureView()) return null;
-    return active.open(encoder, asked, place);
+    return place == Place.SHADOW ? SunPass.open() : active.open(encoder, asked, place);
   }
 
   /** Called for every pipeline. Returns null outside the pack's own world pass. */

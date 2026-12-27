@@ -196,8 +196,8 @@ final class Shadows implements AutoCloseable {
     seen.set(frame.picture(), sun(frame.shadowView));
     collect(world, camera);
     terrain.prepare(drawn, choose(camera), frame.shadowView);
-    var things = new SubmitNodeStorage();
-    submit(level, camera, things);
+    var submitted = new SubmitNodeStorage();
+    submit(level, camera, submitted);
 
     // Those nothing draws to are filled by the passes after the map.
     colors.forEach((index, color) -> color.begin(attached.contains(index), new Vector4f(1)));
@@ -205,32 +205,23 @@ final class Shadows implements AutoCloseable {
     var view = RenderSystem.getModelViewStack();
     view.pushMatrix();
     view.set(frame.shadowView);
-    try (var prepared = mc.gameRenderer.featureRenderDispatcher().prepareFrame(things);
-        var pass = open(encoder, ready, bind)) {
-      if (rules.on("shadowTerrain")) terrain.drawOpaque(pass);
-      prepared.executeSolid(pass);
-      // Also mobs the game calls see-through, which includes every player's skin. For packs only
-      // terrain such as water and stained glass lets light through.
-      prepared.executeTranslucent(pass);
-      if (solidDepth != null) {
-        int size = light.resolution();
-        pass.split(
-            () ->
-                encoder.copyTextureToTexture(
-                    depth.texture, solidDepth.texture, 0, 0, 0, 0, 0, size, size));
-      }
-      if (rules.on("shadowTranslucent")) terrain.drawTranslucent(pass);
+    try (var things = mc.gameRenderer.featureRenderDispatcher().prepareFrame(submitted)) {
+      ready.run();
+      SunPass.draw(
+          clear -> bind.apply(encoder.createRenderPass(target(clear))),
+          rules.on("shadowTerrain") ? terrain::drawOpaque : pass -> {},
+          things,
+          solidDepth == null ? null : () -> keep(encoder),
+          rules.on("shadowTranslucent") ? terrain::drawTranslucent : null);
     } finally {
       view.popMatrix();
     }
   }
 
-  private WorldPass open(CommandEncoder encoder, Runnable ready, UnaryOperator<RenderPass> bind) {
-    ready.run();
-    return new WorldPass(
-        bind.apply(encoder.createRenderPass(target(true))),
-        group -> bind.apply(encoder.createRenderPass(target(false))),
-        null);
+  /** Notes how deep everything solid is. */
+  private void keep(CommandEncoder encoder) {
+    int size = light.resolution();
+    encoder.copyTextureToTexture(depth.texture, solidDepth.texture, 0, 0, 0, 0, 0, size, size);
   }
 
   /**
@@ -279,14 +270,32 @@ final class Shadows implements AutoCloseable {
         section -> {
           if (casts(reach, light.drawn(), middle(section, camera))) near.add(section);
         });
-    near.sort(Comparator.comparingDouble(section -> middle(section, camera).lengthSquared()));
+    var found = near.toArray(ShadowTerrain.Section[]::new);
+    near.clear();
+    for (int i : nearest(found.length, i -> middle(found[i], camera).lengthSquared()))
+      near.add(found[i]);
     from = camera;
     fresh = true;
     if (shading.length < near.size()) {
       shading = new boolean[near.size() * 5 / 4];
       middles = new float[shading.length * 3];
     }
-    for (int i = 0; i < near.size(); i++) middle(near.get(i), camera).get(middles, i * 3);
+    for (int i = 0; i < near.size(); i++) {
+      var middle = middle(near.get(i), camera);
+      for (int axis = 0; axis < 3; axis++) middles[i * 3 + axis] = middle.get(axis);
+    }
+  }
+
+  /**
+   * The numbers below a count, by a distance that is not negative. There are thousands of sections,
+   * so each distance is worked out once and not for every comparison.
+   */
+  static int[] nearest(int count, IntToDoubleFunction distance) {
+    var keys = new long[count];
+    for (int i = 0; i < count; i++)
+      keys[i] = (long) Float.floatToIntBits((float) distance.applyAsDouble(i)) << 32 | i;
+    Arrays.sort(keys);
+    return Arrays.stream(keys).mapToInt(key -> (int) key).toArray();
   }
 
   /** Picks what casts a shadow into the picture. Returns whether that is not the same as before. */
@@ -372,7 +381,7 @@ final class Shadows implements AutoCloseable {
     for (var section : drawn)
       section.blockEntities(
           block -> {
-            var drawn = blocks.tryExtractRenderState(block, level.worldPartialTicks, null, false);
+            var drawn = blocks.tryExtractRenderState(block, Game.partial(level), null, false);
             if (drawn == null) return;
             var at = drawn.blockPos;
             pose.pushPose();

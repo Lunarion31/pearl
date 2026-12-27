@@ -12,7 +12,7 @@ public final class Compute extends Metal.Resource {
    * @param shared the bytes it wants at binding 17, which keep nothing it can count on
    */
   public Compute(ByteBuffer code, int x, int y, int z, int shared) {
-    handle = Metal.command(Metal.COMPUTE, Pipeline.text(code, "main", Pipeline.COMPUTE), x, y, z, shared);
+    handle = Metal.command(Metal.COMPUTE, Msl.text(code, "main", Msl.COMPUTE), x, y, z, shared);
   }
 
   /** Starts a run. The values are copied, and all textures have to be named before the dispatch. */

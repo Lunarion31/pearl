@@ -41,19 +41,19 @@ final class GameTerrain extends ShadowTerrain {
         var place = draw == null ? null : dispatcher.getRenderSectionSlice(mesh, layer);
         Part part = null;
         if (place != null) {
-          int count = draw.indexCount() / 6, size = layer.vertexBufferFaceSize();
+          int count = draw.indexCount() / 6, size = Game.faceSize(layer);
           long start = place.vertexBufferOffset();
           // The game writes all faces of a layer first and what they share after them.
           long baked = start + (long) count * size;
           var at = origin();
           var head =
               new int[] {
-                at.getX(), at.getY(), at.getZ(), 0, (int) (start / TEXEL), (int) (baked / TEXEL), 0, 0
+                at.getX(), at.getY(), at.getZ(), 0, Game.place(start), Game.place(baked), 0, 0
               };
           part =
               layer.translucent()
                   ? new Part(place.vertexBuffer(), null, line(head, 0, count, 0), 0)
-                  : split(place.vertexBuffer(), head, count, size / TEXEL);
+                  : split(place.vertexBuffer(), head, count, Game.place(size));
         }
         parts[layer.ordinal()] = part;
       }
@@ -97,7 +97,7 @@ final class GameTerrain extends ShadowTerrain {
       area = now;
       all.clear();
       // The game moves these along with the camera and never replaces them.
-      for (var section : now.getSections()) all.add(new Section(section));
+      for (var section : Game.sections(now)) all.add(new Section(section));
     }
     all.forEach(each);
   }
@@ -159,9 +159,9 @@ final class GameTerrain extends ShadowTerrain {
   void drawTranslucent(RenderPass pass) {
     bind(pass);
     var shared = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-    pipeline(pass, ChunkSectionLayer.TRANSLUCENT);
+    Game.setPipeline(pass, ChunkSectionLayer.TRANSLUCENT);
     for (var group : translucent) {
-      pass.setUniform("TerrainVertexBuffer", group.faces.slice());
+      Game.setFaces(pass, group.faces);
       if (group.corners == null) pass.setIndexBuffer(corners, shared.type());
       else pass.setIndexBuffer(group.corners, group.type);
       var draws = group.draws;

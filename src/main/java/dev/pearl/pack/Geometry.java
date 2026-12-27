@@ -5,10 +5,6 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.*;
 import java.util.*;
 import java.util.stream.*;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.SkyRenderer;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.client.renderer.pipeline.variant.*;
 
 /**
  * How the game feeds one kind of world geometry to a shader. The GLSL here reads the game's own
@@ -49,6 +45,8 @@ record Geometry(
     ENTITY("vec3 Position", "vec4 Color", "vec2 UV0", "ivec2 UV1", "ivec2 UV2", "vec3 Normal"),
     ITEM("vec3 Position", "vec4 Color", "vec2 UV0", "ivec2 UV1", "ivec2 UV2", "vec3 Normal"),
     PARTICLE("vec3 Position", "vec2 UV0", "vec4 Color", "ivec2 UV2"),
+    /** The enchantment shimmer, where it is not a part of the thing itself. */
+    GLINT("vec3 Position", "vec2 UV0"),
     /** The beam over a beacon, which shines by itself. */
     BEAM("vec3 Position", "vec4 Color", "vec2 UV0"),
     /** What a block looks like while someone breaks it, drawn over the block. */
@@ -108,42 +106,7 @@ record Geometry(
 
   /** Every pipeline the pack may take over, so all of them compile before the pack is used. */
   static List<RenderPipeline> pipelines() {
-    var out = new ArrayList<RenderPipeline>();
-    for (var v : TerrainRenderPipelineVariant.values())
-      for (boolean mask : new boolean[] {false, true})
-        out.add(
-            RenderPipelines.terrain(
-                new RenderPipelines.TerrainParameters(v, false, false, false, false, null, mask)));
-    for (var v : BlockRenderPipelineVariant.values())
-      out.add(RenderPipelines.block(new RenderPipelines.BlockParameters(v, null)));
-    for (var v : EntityRenderPipelineVariant.values())
-      out.add(RenderPipelines.entity(new RenderPipelines.EntityParameters(v, null)));
-    out.addAll(BlockEntities.pipelines());
-    for (var v : ItemRenderPipelineVariant.values())
-      out.add(RenderPipelines.item(new RenderPipelines.ItemParameters(v, null)));
-    for (var v : ParticleRenderPipelineVariant.values())
-      out.add(RenderPipelines.particle(new RenderPipelines.ParticleParameters(v, null)));
-    for (boolean translucent : new boolean[] {false, true})
-      out.add(
-          RenderPipelines.beaconBeam(new RenderPipelines.BeaconBeamParameters(translucent, null)));
-    out.add(RenderPipelines.crumbling(null));
-    for (var v : TextRenderPipelineVariant.values()) {
-      var text = RenderPipelines.text(new RenderPipelines.TextParameters(v, null));
-      if (of(text, Place.WORLD) != null) out.add(text);
-    }
-    for (var v : LineRenderPipelineVariant.values())
-      out.add(RenderPipelines.lines(new RenderPipelines.LinesParameters(v, null)));
-    out.add(RenderPipelines.LEASH);
-    for (var shape : List.of(PrimitiveTopology.QUADS, PrimitiveTopology.TRIANGLES))
-      out.add(
-          RenderPipelines.additiveVisualEffect(
-              new RenderPipelines.AdditiveVisualEffectParameters(shape, null)));
-    for (var v : SkyRenderer.SkyElement.values())
-      if (v != SkyRenderer.SkyElement.SKY_OCCLUDER)
-        out.add(RenderPipelines.sky(new RenderPipelines.SkyParameters(v)));
-    for (boolean cull : new boolean[] {false, true})
-      out.add(RenderPipelines.clouds(new RenderPipelines.CloudParameters(cull)));
-    return out.stream().distinct().toList();
+    return Game.pipelines();
   }
 
   /** Returns null for pipelines that keep the game's shader, such as outlines. */
@@ -154,37 +117,7 @@ record Geometry(
   static Geometry of(RenderPipeline pipeline, Place place, boolean modded) {
     var defines = pipeline.getShaderDefines();
     var flags = defines.flags();
-    if (flags.contains("OIT") || flags.contains("MULTIDRAW_TERRAIN")) return null;
-    var kind =
-        switch (String.valueOf(pipeline.getShaders().get(ShaderType.VERTEX))) {
-          case "minecraft:core/terrain" -> Kind.TERRAIN;
-          case "minecraft:core/block" -> Kind.BLOCK;
-          case "minecraft:core/entity" -> Kind.ENTITY;
-          case "minecraft:core/item" -> Kind.ITEM;
-          case "minecraft:core/particle" -> Kind.PARTICLE;
-          case "minecraft:core/clouds" -> Kind.CLOUDS;
-          case "minecraft:core/rendertype_beacon_beam" -> Kind.BEAM;
-          case "minecraft:core/rendertype_crumbling" -> Kind.CRACKS;
-          case "minecraft:core/rendertype_lines" -> Kind.LINE;
-          case "minecraft:core/rendertype_leash" -> Kind.LEASH;
-          case "minecraft:core/rendertype_lightning" -> Kind.LIGHTNING;
-          // Some fonts keep their shape in red, which packs do not know. Menus and what shows
-          // through walls have no light.
-          case "minecraft:core/text" ->
-              flags.contains("AFFECTED_BY_FOG_AND_LIGHT") && !flags.contains("IS_GRAYSCALE")
-                  ? Kind.TEXT
-                  : null;
-          default ->
-              // These borrow shaders the interface uses too.
-              switch (pipeline.getLocation().getPath()) {
-                case "pipeline/sky_disc" -> Kind.SKY;
-                case "pipeline/sunrise_sunset" -> Kind.GLOW;
-                case "pipeline/stars" -> Kind.STARS;
-                case "pipeline/celestial" -> place == Place.MOON ? Kind.MOON : Kind.SUN;
-                case "pipeline/end_sky" -> Kind.END_SKY;
-                default -> null;
-              };
-        };
+    var kind = Game.kind(pipeline, place);
     if (kind == null || (place == Place.MOON) != (kind == Kind.MOON)) return null;
     // Nobody holds the sky, and it casts no shadow.
     if (kind.above() && place != Place.WORLD && place != Place.MOON) return null;
@@ -196,24 +129,23 @@ record Geometry(
     var values = defines.values();
     var sizes = new StringBuilder();
     boolean sodium = kind == Kind.TERRAIN && modded;
-    if (kind == Kind.TERRAIN && !sodium)
-      for (var name :
-          List.of(
-              "PER_FACE_INCREMENT", "PER_BAKED_FACE_INCREMENT", "PER_BAKED_FACE_VERTEX_INCREMENT"))
-        sizes.append("#define mp_" + name + " " + values.get(name) + "\n");
+    if (kind == Kind.TERRAIN && !sodium) sizes.append(Game.sizes(values));
     if (kind.has("UV0")) sizes.append(corners(pipeline));
     var geometry = new Geometry(
         kind,
         // The game writes this one into these shaders itself.
-        kind == Kind.PARTICLE || kind == Kind.CRACKS || kind == Kind.TEXT
+        kind == Kind.PARTICLE
+                || kind == Kind.CRACKS
+                || kind == Kind.TEXT
             ? "0.1"
-            : values.getOrDefault("ALPHA_CUTOUT", ""),
+            // The game asks this of the shimmer's texture. What packs make of it is often far below.
+            : kind == Kind.GLINT ? "0.0001" : values.getOrDefault("ALPHA_CUTOUT", ""),
         Stream.concat(
                 flags.stream()
                     .filter(
                         flag ->
                             FLAGS.contains(flag) && !(sodium && flag.equals(FabricFaces.COLORS))),
-                kind == Kind.TERRAIN && blended(pipeline) ? Stream.of(BLENDED) : Stream.empty())
+                kind == Kind.TERRAIN && Game.blended(pipeline) ? Stream.of(BLENDED) : Stream.empty())
             .collect(Collectors.toUnmodifiableSet()),
         sizes.toString(),
         kind == Kind.TERRAIN && place == Place.SHADOW,
@@ -265,10 +197,6 @@ record Geometry(
     return kind != Kind.TERRAIN && !sizes.isEmpty();
   }
 
-  private static boolean blended(RenderPipeline pipeline) {
-    return pipeline.getColorTargetStates().stream().anyMatch(s -> s.blendFunction().isPresent());
-  }
-
   /** The programs a pack may provide for a pipeline, best match first. */
   static List<String> programs(RenderPipeline pipeline, Place place) {
     var geometry = of(pipeline, place);
@@ -277,10 +205,11 @@ record Geometry(
     // Nobody holds terrain.
     if (geometry.kind == Kind.TERRAIN && place != Place.WORLD) return List.of();
     var path = pipeline.getLocation().getPath();
-    boolean blended = blended(pipeline);
+    boolean blended = Game.blended(pipeline);
     var out = new ArrayList<String>();
     if (geometry.kind == Kind.CLOUDS) return names("clouds", "textured", "basic");
     if (geometry.kind == Kind.BEAM) return names("beaconbeam", "textured", "basic");
+    if (geometry.kind == Kind.GLINT) return names("armor_glint", "textured", "basic");
     if (geometry.kind == Kind.LINE) return names("line", "basic");
     if (geometry.kind == Kind.LEASH) return names("basic");
     if (geometry.kind == Kind.LIGHTNING)
@@ -330,11 +259,10 @@ record Geometry(
     return names(out.toArray(String[]::new));
   }
 
-  /** The same for the shadow map. Particles cast no shadow. */
+  /** The same for the shadow map. Particles and shimmer cast no shadow. */
   private static List<String> shadowPrograms(Geometry geometry, RenderPipeline pipeline) {
-    if (geometry.kind == Kind.PARTICLE) return List.of();
-    boolean blended =
-        pipeline.getColorTargetStates().stream().anyMatch(s -> s.blendFunction().isPresent());
+    if (geometry.kind == Kind.PARTICLE || geometry.kind == Kind.GLINT) return List.of();
+    boolean blended = Game.blended(pipeline);
     return List.of(
         switch (geometry.kind) {
           case TERRAIN ->
@@ -345,17 +273,6 @@ record Geometry(
           default -> geometry.standing() ? "shadow_block" : "shadow_entities";
         },
         "shadow");
-  }
-
-  /** The dark spot the game puts under mobs, which real shadows replace. */
-  static boolean spot(RenderPipeline pipeline) {
-    return String.valueOf(pipeline.getShaders().get(ShaderType.VERTEX))
-        .equals("minecraft:core/rendertype_entity_shadow");
-  }
-
-  /** The game darkens the sky below the ground with this. A pack draws its own sky there. */
-  static boolean dark(RenderPipeline pipeline) {
-    return pipeline.getLocation().getPath().equals("pipeline/sky_occluder");
   }
 
   private static List<String> names(String... programs) {
@@ -393,7 +310,7 @@ record Geometry(
           case BLOCK, BEAM, TEXT -> "BLOCK_ENTITIES";
           case CRACKS -> "DESTROY";
           case LINE -> "OUTLINE";
-          case LEASH, LIGHTNING -> "ENTITIES";
+          case LEASH, LIGHTNING, GLINT -> "ENTITIES";
           case ENTITY, ITEM -> standing() ? "BLOCK_ENTITIES" : "ENTITIES";
           case PARTICLE -> program.endsWith("weather") ? "RAIN_SNOW" : "PARTICLES";
           case SKY, END_SKY -> "SKY";
@@ -424,6 +341,14 @@ record Geometry(
     return flags.contains("GLINT");
   }
 
+  /**
+   * It may have shimmer in a draw of its own, which only shows at the very same depth. So both have
+   * to end up in the same place to the last digit.
+   */
+  boolean shimmers() {
+    return !Game.INLINE_GLINT && (kind.tagged() || kind == Kind.GLINT);
+  }
+
   /** The dying dragon falls apart along a mask. */
   boolean dissolve() {
     return flags.contains("DISSOLVE");
@@ -448,21 +373,16 @@ record Geometry(
           buffer("DynamicTransforms", 17),
           buffer("CloudInfo", 18),
           texels("CloudFaces", 19, GpuFormat.R8_SINT));
-    if (kind == Kind.LINE) return List.of(buffer("DynamicTransforms", 17), buffer("Globals", 19));
+    if (kind == Kind.LINE || kind == Kind.GLINT)
+      return List.of(buffer("DynamicTransforms", 17), buffer("Globals", 19));
     if (kind != Kind.TERRAIN && !kind.tagged()) return List.of(buffer("DynamicTransforms", 17));
     if (kind != Kind.TERRAIN)
       return glint()
           ? List.of(buffer("DynamicTransforms", 17), buffer("Globals", 19), texels(TAGS, 21))
           : List.of(buffer("DynamicTransforms", 17), texels(TAGS, 21));
-    var out =
-        new ArrayList<>(
-            List.of(
-                buffer("TerrainUniform", 17),
-                buffer("Globals", 19),
-                texels("TerrainVertexBuffer", 20),
-                texels(BLOCKS, 21)));
+    var out = new ArrayList<>(Game.terrain(listed, sodium));
+    out.add(texels(BLOCKS, 21));
     if (listed) out.add(texels(SECTIONS, 18));
-    else if (!sodium) out.add(buffer("ChunkSection", 18));
     return out;
   }
 
@@ -480,32 +400,20 @@ record Geometry(
   /** The ids behind each number a vertex can carry, one texel each. */
   static final String TAGS = "mp_Tags";
 
-  private static CompiledRenderPipeline.CreateInfo.Uniform texels(String name, int binding) {
-    return texels(name, binding, BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT);
+  static CompiledRenderPipeline.CreateInfo.Uniform texels(String name, int binding) {
+    return texels(name, binding, GpuFormat.RGBA32_UINT);
   }
 
-  private static CompiledRenderPipeline.CreateInfo.Uniform texels(
+  static CompiledRenderPipeline.CreateInfo.Uniform texels(
       String name, int binding, GpuFormat format) {
     return new CompiledRenderPipeline.CreateInfo.Uniform(
         name, 0, binding, UniformType.TEXEL_BUFFER, format);
   }
 
-  private static CompiledRenderPipeline.CreateInfo.Uniform buffer(String name, int binding) {
+  static CompiledRenderPipeline.CreateInfo.Uniform buffer(String name, int binding) {
     return new CompiledRenderPipeline.CreateInfo.Uniform(
         name, 0, binding, UniformType.UNIFORM_BUFFER, null);
   }
-
-  private static final String TERRAIN_BLOCK =
-      """
-      layout(std140, binding=17) uniform mp_Terrain { mat4 mp_view; ivec2 mp_atlasSize; };
-      """;
-
-  private static final String SECTION =
-      """
-      layout(std140, binding=18) uniform mp_Section {
-        ivec3 mp_section; float mp_visibility; ivec2 mp_starts;
-      };
-      """;
 
   // The last repeat of a section may have room for more faces than are left. Packs see the numbers
   // each vertex has when the section is drawn by itself.
@@ -527,20 +435,6 @@ record Geometry(
       }
       """;
 
-  private static final String GLOBALS =
-      """
-      layout(std140, binding=19) uniform mp_Globals {
-        ivec3 mp_cameraBlock; float mp_glint; vec3 mp_cameraOffset; float mp_time; vec2 mp_screen;
-      };
-      """;
-
-  private static final String MODEL_BLOCK =
-      """
-      layout(std140, binding=17) uniform mp_Transforms {
-        mat4 mp_view; mat4 mp_textureMatrix; vec4 mp_tint; vec3 mp_offset;
-      };
-      """;
-
   // OpenGL keeps light levels from 0 to 240 and scales them with the second texture matrix.
   private static final String MATRICES =
       """
@@ -559,10 +453,12 @@ record Geometry(
 
   /** Matrices, for both stages. */
   String head() {
-    return (kind == Kind.TERRAIN ? TERRAIN_BLOCK : MODEL_BLOCK)
-        + (kind == Kind.TERRAIN || kind == Kind.LINE || glint() ? GLOBALS : "")
+    return (kind == Kind.TERRAIN ? Game.TERRAIN_BLOCK : Game.MODEL_BLOCK)
+        + (kind == Kind.TERRAIN || kind == Kind.LINE || kind == Kind.GLINT || glint()
+            ? Game.GLOBALS
+            : "")
         + "#define mp_texture "
-        + (flags.contains("APPLY_TEXTURE_MATRIX") ? "mp_textureMatrix" : "mat4(1.0)")
+        + (flags.contains("APPLY_TEXTURE_MATRIX") || kind == Kind.GLINT ? "mp_textureMatrix" : "mat4(1.0)")
         + "\n"
         + MATRICES;
   }
@@ -577,12 +473,6 @@ record Geometry(
       const vec4 mp_MultiTexCoord3 = vec4(0.0, 0.0, 0.0, 1.0);
       vec3 mp_Normal;
       vec4 mp_ftransform() { return mp_ModelViewProjectionMatrix * mp_Vertex; }
-      """;
-
-  private static final String FACES =
-      """
-      layout(binding=20) uniform usamplerBuffer mp_faces;
-      layout(binding=21) uniform usamplerBuffer mp_blocks;
       """;
 
   /** What the four corners say about a face: the middle of its picture, and where that goes. */
@@ -602,7 +492,7 @@ record Geometry(
 
   // The corners of a face lie side by side in the vertex buffer. Metal lets a shader look into it
   // while it also gets its own corner from there.
-  private static final String BUFFER =
+  static final String BUFFER =
       "layout(std430, binding=23) readonly buffer mp_Corners { uint mp_corners[]; };\n";
 
   private static final String CORNERS =
@@ -626,41 +516,6 @@ record Geometry(
 
   private static final String TURN =
       "mp_Normal = mp_unit(cross(p[2] - p[0], p[3] - p[1]), mp_Normal);";
-
-  // The same layout as the game's terrain.vsh. FaceMixin adds the block in the last two numbers.
-  private static final String GAME_CORNER =
-      """
-      void mp_corner(int baked, int corner, out vec3 position, out vec2 uv) {
-        int at = baked + corner * mp_PER_BAKED_FACE_VERTEX_INCREMENT;
-        vec4 data = uintBitsToFloat(texelFetch(mp_faces, at));
-        position = data.xyz;
-        uv = vec2(data.w, uintBitsToFloat(texelFetch(mp_faces, at + 1).r));
-      }
-      """;
-
-  private static final String GAME_FACE =
-      """
-        corner = gl_VertexIndex & 3;
-        int face = mp_starts.x + (gl_VertexIndex >> 2) * mp_PER_FACE_INCREMENT;
-        uvec4 first = texelFetch(mp_faces, face);
-        uvec4 second = texelFetch(mp_faces, face + 1);
-        int baked = mp_starts.y + int(second.y) * mp_PER_BAKED_FACE_INCREMENT;
-        vec3 offset = (vec3(uvec3(first.x, first.x >> 8, first.x >> 16) & 255u) - 7.0) / 15.0;
-        for (int i = 0; i < 4; i++) {
-          mp_corner(baked, i, p[i], uv[i]);
-          p[i] += offset;
-        }
-        section = WHERE;
-        state = second.z & 0x1fffffffu;
-        side = (second.z >> 29) & 3u;
-        liquid = second.z >> 31 != 0u;
-        place = second.w;
-        color = unpackUnorm4x8(first.y).yzw;
-        corners = vec4(1.0) CORNER_COLOR;
-        shade = float((first.z >> (8 * corner)) & 255u) / 255.0;
-        uint both = (corner < 2 ? first.w : second.x) >> (16 * (corner & 1));
-        light = vec2(both & 255u, (both >> 8) & 255u);
-      """;
 
   // What Sodium stores for a corner, and behind it what Sodium.widen adds: the block, its place, and
   // the color and shade Sodium has multiplied already. Every number of a place has 20 bits, from 8
@@ -838,24 +693,19 @@ record Geometry(
   private String load(Shade shade, String program, boolean look, String fetch) {
     boolean widen = kind == Kind.LINE && !program.equals("gbuffers_line");
     if (kind == Kind.TERRAIN) {
-      var here = listed ? LISTED_SECTION : sodium ? REGION : SECTION;
+      var here = listed ? LISTED_SECTION : sodium ? REGION : Game.SECTION;
       var section =
           sodium && !listed ? "mp_inRegion(more.x >> 24)" : "mp_section";
       var face =
           sodium
               ? SODIUM_FACE.replace("FIRST", listed ? "mp_starts.x +" : "")
-              : GAME_FACE.replace(
-                  "CORNER_COLOR",
-                  flags.contains(FabricFaces.COLORS)
-                      ? "* unpackUnorm4x8(texelFetch(mp_faces, baked + corner"
-                          + " * mp_PER_BAKED_FACE_VERTEX_INCREMENT + 1).g)"
-                      : "");
+              : Game.face(listed, flags.contains(FabricFaces.COLORS));
       return sizes
           + INPUTS
           + here
-          + FACES
+          + Game.FACES
           + FACE
-          + (sodium ? SODIUM_CORNER : GAME_CORNER)
+          + (sodium ? SODIUM_CORNER : Game.CORNER)
           + TERRAIN
               .replace("FACE", face.replace("WHERE", "vec3(" + section + " - mp_cameraBlock) + mp_cameraOffset"))
               .replace("CORNERS", "" + shade.corners)
@@ -902,9 +752,11 @@ record Geometry(
                     })
                 .replace(
                     "COLOR",
-                    kind == Kind.SKY
-                        ? "mp_below() ? vec4(mp_fogColor.rgb, 1.0) : mp_tint"
-                        : kind.has("Color") ? "mp_in_Color * mp_tint" : "mp_tint")
+                    switch (kind) {
+                      case SKY -> "mp_below() ? vec4(mp_fogColor.rgb, 1.0) : mp_tint";
+                      case GLINT -> "vec4(mp_tint.rgb * mp_glint, mp_tint.a)";
+                      default -> kind.has("Color") ? "mp_in_Color * mp_tint" : "mp_tint";
+                    })
                 .replace("PICTURE", kind.has("UV0") ? "mp_in_UV0" : "vec2(0.5)")
                 .replace(
                     "LIGHT",
@@ -924,7 +776,9 @@ record Geometry(
   }
 
   /** A value for a vertex attribute packs declare themselves, or null for unknown names. */
-  static String attribute(String name) {
+  String attribute(String name) {
+    // The shimmer has neither, and OpenGL reads zeros then. Packs that add it on top count on that.
+    if (kind == Kind.GLINT && (name.equals("vaNormal") || name.equals("vaUV2"))) return "vec4(0.0)";
     return switch (name) {
       case "vaPosition" -> "mp_Vertex";
       case "vaColor" -> "mp_Color";

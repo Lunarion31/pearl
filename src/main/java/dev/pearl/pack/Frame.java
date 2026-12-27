@@ -250,7 +250,7 @@ final class Frame {
     Uniforms.put(out, "sunAngle", turn);
     Uniforms.put(out, "shadowAngle", day ? turn : turn - 0.5f);
     Uniforms.put(out, "moonPhase", sky.moonPhase == null ? 0 : sky.moonPhase.index());
-    Uniforms.put(out, "skyColor", sky.skyColor == null ? new Vector3f() : sky.skyColor);
+    Uniforms.put(out, "skyColor", Game.skyColor(sky));
 
     var state = level.cameraRenderState;
     drawn(out, state.projectionMatrix, bob);
@@ -310,7 +310,7 @@ final class Frame {
     long time = mc.level.getOverworldClockTime();
     Uniforms.put(out, "worldTime", (int) java.lang.Math.floorMod(time, 24000L));
     Uniforms.put(out, "worldDay", (int) java.lang.Math.floorDiv(time, 24000L));
-    float rain = mc.level.getRainLevel(level.worldPartialTicks);
+    float rain = mc.level.getRainLevel(Game.partial(level));
     wetness = Lag.follow(wetness, rain, rain > wetness ? lag.dryness : lag.wetness, elapsed);
     Uniforms.put(out, "rainStrength", rain);
     Uniforms.put(out, "wetness", wetness);
@@ -321,7 +321,7 @@ final class Frame {
   /** What surrounds the eyes that see the world, and what clouds them. */
   private void surroundings(ByteBuffer out, LevelRenderState level, float elapsed) {
     var mc = Minecraft.getInstance();
-    float partial = level.worldPartialTicks;
+    float partial = Game.partial(level);
     var game = mc.gameRenderer.gameRenderState();
     var lightmap = game.lightmapRenderState;
     Uniforms.put(out, "nightVision", lightmap.nightVisionEffectIntensity);
@@ -358,7 +358,7 @@ final class Frame {
     Uniforms.put(out, "heightLimit", dimension.height());
     Uniforms.put(out, "logicalHeightLimit", dimension.logicalHeight());
     Uniforms.put(out, "thunderStrength", mc.level.getThunderLevel(partial));
-    Uniforms.put(out, "firstPersonCamera", level.cameraRenderState.isFirstPerson);
+    Uniforms.put(out, "firstPersonCamera", Game.firstPerson(level));
     var now = LocalDateTime.now();
     Uniforms.put(
         out, "currentDate", new Vector3i(now.getYear(), now.getMonthValue(), now.getDayOfMonth()));
@@ -370,7 +370,7 @@ final class Frame {
     var entity = mc.getCameraEntity();
     if (entity == null) return;
     var from = level.cameraRenderState.pos;
-    boolean inside = level.cameraRenderState.isFirstPerson;
+    boolean inside = Game.firstPerson(level);
     var eye = inside ? from : entity.getEyePosition(partial);
     Uniforms.put(out, "eyePosition", new Vector3f((float) eye.x, (float) eye.y, (float) eye.z));
     var away = from.subtract(eye);
@@ -421,7 +421,7 @@ final class Frame {
   /** How the player is doing. Those who cannot be hurt have no health to show. */
   private void player(ByteBuffer out, Minecraft mc, LevelRenderState level) {
     var player = mc.player;
-    float partial = level.worldPartialTicks;
+    float partial = Game.partial(level);
     Uniforms.put(out, "playerMood", player.getCurrentMood());
     constantMood = constantMood(constantMood, mood, player.getCurrentMood());
     mood = player.getCurrentMood();

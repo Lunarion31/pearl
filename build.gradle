@@ -11,31 +11,7 @@ dependencies {
 def packMixins = new groovy.json.JsonSlurper().parse(file('src/main/resources/pearl.mixins.json')).client
     .findAll { !(it in ['MainMixin', 'BackendMixin']) }.collect { "\"${it}\"" }.join(', ')
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
-def nativeBuild = tasks.register('nativeBuild', Exec) {
-    workingDir 'native'
-    commandLine 'cargo', 'build', '--locked', '--release', '--target', 'aarch64-apple-darwin'
-    // Error messages name source files, and a library its own place. Where those were on the
-    // building Mac is nobody's business.
-    def flags = [
-        "--remap-path-prefix=${System.getProperty('user.home')}=/home",
-        "--remap-path-prefix=${projectDir}=/pearl",
-        '-Clink-arg=-Wl,-install_name,@rpath/libpearl.dylib'
-    ]*.toString()
-    environment 'CARGO_ENCODED_RUSTFLAGS', flags.join('\u001f')
-    inputs.property 'flags', flags
-    inputs.files(fileTree('native/src'), 'native/Cargo.toml', 'native/Cargo.lock', fileTree('shaders'))
-    outputs.file 'native/target/aarch64-apple-darwin/release/libpearl.dylib'
-}
-processResources {
-    dependsOn nativeBuild
-    from('native/target/aarch64-apple-darwin/release/libpearl.dylib') { into 'macos-arm64' }
-    // Startup compares both the packaged and the extracted library with this digest.
-    doLast {
-        def library = new File(destinationDir, 'macos-arm64/libpearl.dylib')
-        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(library.bytes)
-        new File(library.parentFile, 'libpearl.sha256').text = digest.encodeHex().toString()
-    }
-}
+apply from: 'native.gradle'
 
 // The keeper is what players put in the mods folder. It holds the mod as a JAR inside a JAR, which
 // Fabric leaves out when the versions do not fit, while the keeper still starts and can help.
@@ -240,10 +216,10 @@ if (project.hasProperty('soak')) {
 }
 
 // Development-only feature tour. Run it on both backends and compare the screenshots.
-// The packs variant walks through shader pack loading, world through drawing the world with one, shadow through shadow maps, ids through block, mob and item ids, settings through options, rules and dimensions, deferred through passes before water, menu through the screens that pick a pack.
+// The packs variant walks through shader pack loading, world through drawing the world with one, shadow through shadow maps, ids through block, mob and item ids, settings through options, rules and dimensions, deferred through passes before water, menu through the screens that pick a pack, real through every pack you put into its folder and real2 through rain, night, the Nether and the End with them.
 if (project.hasProperty('tour')) {
     def variant = project.property('tour')
-    if (!(variant in ['metal','vanilla','packs','world','world2','shadow','shadow2','ids','settings','settings2','deferred','deferred2','values','lights','menu']) || project.hasProperty('bench') || project.hasProperty('worldSmoke')) throw new GradleException('Use -Ptour=metal, vanilla, packs, world, world2, shadow, shadow2, ids, settings, settings2, deferred, deferred2, values, lights or menu alone')
+    if (!(variant in ['metal','vanilla','packs','world','world2','shadow','shadow2','ids','settings','settings2','deferred','deferred2','values','lights','menu','real','real2']) || project.hasProperty('bench') || project.hasProperty('worldSmoke')) throw new GradleException('Use -Ptour=metal, vanilla, packs, world, world2, shadow, shadow2, ids, settings, settings2, deferred, deferred2, values, lights, menu, real or real2 alone')
     loom.runs.client {
         runDir "run/tour-${variant}"
         vmArg "-Dpearl.tour=${variant}"

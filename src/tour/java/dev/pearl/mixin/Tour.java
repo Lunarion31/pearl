@@ -492,6 +492,54 @@ abstract class Tour {
     stop("off", 3, () -> write(mc, settings, null, "shaderPack=\n"));
   }
 
+  /**
+   * The same places with every pack that lies in the folder already. Bring them yourself.
+   *
+   * @param worlds rain, night, the Nether and the End instead of the view from far away
+   */
+  @Unique
+  private void real(Minecraft mc, boolean worlds) {
+    var settings = "config/pearl.properties";
+    packs(mc);
+    stops.subList(1, stops.size()).clear();
+    var spot = "tp @s 103.5 201 -40.5 0 10";
+    stop("scene", 7, () -> send(
+        "gamerule minecraft:spawn_mobs false", "time set 3000",
+        "fill 98 200 -37 101 200 -34 minecraft:water",
+        "fill 107 201 -35 107 203 -32 minecraft:lime_stained_glass",
+        "setblock 105 201 -36 minecraft:sea_lantern", "setblock 102 201 -35 minecraft:chest",
+        "setblock 104 201 -34 minecraft:oak_leaves[persistent=true]",
+        "summon minecraft:zombie 103 201 -33 {NoAI:1b,Silent:1b,equipment:{chest:{id:\"minecraft:diamond_chestplate\",components:{\"minecraft:enchantment_glint_override\":true}}}}",
+        "summon minecraft:sheep 106 201 -34 {NoAI:1b,Silent:1b}",
+        "item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe[enchantment_glint_override=true]",
+        spot));
+    String[] all;
+    try (var files = Files.list(mc.gameDirectory.toPath().resolve("shaderpacks"))) {
+      all = files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".zip")).sorted().toArray(String[]::new);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    for (var pack : all) {
+      var name = pack.replaceAll("\\W", "_");
+      stop(name, 10, () -> {
+        write(mc, settings, null, "shaderPack=" + pack + "\n");
+        send("gamemode creative", "execute in minecraft:overworld run " + spot);
+        // The weather only turns while time runs, and each dimension has a clock of its own.
+        if (worlds)
+          send("tick unfreeze", "gamerule minecraft:advance_time false",
+              "execute in minecraft:overworld run time set 3000", "weather thunder");
+      });
+      if (!worlds) {
+        stop(name + "-far", 4, () -> send("gamemode spectator", "tp @s 60 160 60 100 15"));
+        continue;
+      }
+      stop(name + "-night", 8, () -> send("weather clear", "execute in minecraft:overworld run time set 18000"));
+      stop(name + "-nether", 8, () -> send("gamemode spectator", "execute in minecraft:the_nether run tp @s 0.5 90 0.5 0 20"));
+      stop(name + "-end", 7, () -> send("execute in minecraft:the_end run tp @s 70 90 0 90 20"));
+    }
+    stop("off", 3, () -> write(mc, settings, null, "shaderPack=\n"));
+  }
+
   /** One of everything that carries an id, drawn in the id's color. */
   @Unique
   private void ids(Minecraft mc) {
@@ -856,6 +904,7 @@ abstract class Tour {
       else if (System.getProperty("pearl.tour", "").startsWith("world")) world(mc);
       else if (System.getProperty("pearl.tour", "").startsWith("shadow")) shadows(mc);
       else if (System.getProperty("pearl.tour", "").equals("ids")) ids(mc);
+      else if (System.getProperty("pearl.tour", "").startsWith("real")) real(mc, System.getProperty("pearl.tour").equals("real2"));
       else if (System.getProperty("pearl.tour", "").startsWith("deferred")) deferred(mc);
       else if (System.getProperty("pearl.tour", "").startsWith("settings")) settings(mc);
       else if (System.getProperty("pearl.tour", "").equals("values")) values(mc);
